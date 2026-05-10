@@ -1,0 +1,560 @@
+\documentclass[journal,twoside,web]{ieeecolor}
+\usepackage{generic}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{booktabs}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\markboth{\journalname, VOL.~XX, NO.~XX, XXXX}%
+{Author \MakeLowercase{\textit{et al.}}: Blackwell-Guided Attribution of Confounding Risk in OTA Battery Safety Grading}
+
+\begin{document}
+
+\title{Blackwell-Guided Attribution of Confounding Risk in OTA Battery Safety Grading}
+
+\author{First A.~Author,~\IEEEmembership{Member,~IEEE,}
+        Second B.~Author,
+        and~Third C.~Author%
+\thanks{Manuscript received Month XX, 2026; revised Month XX, 2026.
+This work was supported in part by [Funding Information].
+\textit{(Corresponding author: First A.~Author.)}}%
+\thanks{F.~A.~Author is with [Affiliation], [City], [Country] (e-mail: author@example.com).}%
+\thanks{S.~B.~Author and T.~C.~Author are with [Affiliation], [City], [Country].}}
+
+\maketitle
+
+\begin{abstract}
+For an over-the-air (OTA) update of a learning-based battery energy management strategy to be safely certified, deployment-time safety risk must be assessed without ground-truth interventional data. The harder question is not whether deployment behavior has drifted but whether the drift carries confounding-driven risk that marginal-only retraining cannot fix. We frame this as an attribution problem with a Blackwell ordering among three nested experiments: $\mathsf{E}_{\text{marg}}$ (flags drift but cannot attribute it), $\mathsf{E}_{\text{aug}}$ (attributes drift via a conditional-independence test), and $\mathsf{E}_{\text{int}}$ (simulation-only; can repair). A garbling-chain theorem and a calibrated safety-bias surrogate $\Delta_{\text{safe}}=\rho\bar\eta(1-\kappa)$ decompose risk into confounding strength, outcome coupling, and causal blindness. The deployed grading is dual-mode: a magnitude branch when proxy contrast is identifiable, an attribution branch otherwise. The pure silent-failure regime is rare in real cell aging; under the chemistry-specific proxy premise, the framework supplies attribution information that marginal monitors cannot produce. On a 72-condition simulation panel with fixed-by-construction failure mechanism, silent misdiagnosis drops from $38.9\%$ to $2.8\%$ versus a Mahalanobis baseline, with $0/72$ false-Certified deployments. Real cycling datasets contain no controlled OTA interventions; we use them as a chemistry-conditional premise test: $|r|=0.76$--$0.90$ on LCO, bounded to $|r|=0.39$--$0.49$ on LFP, consistent with the chemistry-specific reading of Theorem~1's $c_{\text{prox}}>0$ premise. A 56-KB lookup-table grading module deploys at the vehicle MCU with linear-time MMD and an RFF-partial-correlation surrogate, verified on STM32F407 at 0.45-ms latency and 107-KB flash; full KCIT runs at the OTA backend.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Blackwell ordering, causal diagnosis, chemistry-specific safety, energy management, OTA safety assessment, three-state grading.
+\end{IEEEkeywords}
+
+\section{Introduction}
+\label{sec:introduction}
+
+\subsection{The Problem: Confounding Drift Hides Inside Marginal Drift}
+
+\IEEEPARstart{C}{onsider} a learning-based battery energy management strategy in production: as cells age, the marginal distribution $P(Z,A,C)$ of state, action and outcome \emph{always} drifts. Industrial monitors flag this and trigger an investigation. The harder question is what to do next: was the drift caused by an innocuous shift in operating envelope (marginal drift only), or by a deeper change in the conditional risk structure (confounding drift) that no marginal-only retraining can fix? Two recent recalls---Tesla Autosteer (2 million vehicles)~\cite{b1} and Xiaomi SU7 OTA (117{,}000 vehicles)~\cite{b2}---together with $>40\%$ annual growth in OTA incidents~\cite{b3}, illustrate that misreading this question at deployment time produces costly errors. ISO~24089~\cite{b4} mandates OTA safety engineering and GB/T~40857-2021~\cite{b21} requires assessment mechanisms, but neither prescribes a methodology for \emph{separating} the two failure modes. Any detector operating on $(Z,A,C)$ alone---Mahalanobis, ensemble disagreement, conformal prediction---can detect that something has changed but cannot diagnose what kind of change it is.
+
+\subsection{The Insight: Detection--Repair Asymmetry}
+
+The hierarchy $\mathsf{E}_{\text{marg}}\preceq_B\mathsf{E}_{\text{aug}}\preceq_B\mathsf{E}_{\text{int}}$, with strict separation on the safety-decision class $\mathcal{D}_{\text{safe}}$ (\S\ref{sec:theory}), exposes a useful asymmetry: repair requires the interventional experiment $\mathsf{E}_{\text{int}}$ (unavailable in production), but separating confounding-driven risk from benign marginal drift requires only $\mathsf{E}_{\text{aug}}$ (available, via a confounding proxy). The engineering question shifts from ``make non-causal methods provably safe'' (impossible without $\mathsf{E}_{\text{int}}$) to ``decide whether the change observed in deployment is benign drift or hazardous confounding shift'' (achievable on $\mathsf{E}_{\text{aug}}$). The three-state output (Certified / Alert / Rejected, formalized in \S\ref{sec:grading}) operationalizes this knowledge: a binary pass/fail monitor on the marginal cannot, by Corollary~1.1, distinguish Alert from Rejected at $\epsilon=0$, and cannot distinguish Cert from Alert without a calibrated proxy. Every pipeline component---dual detector, three-state grading, safety lifetime prediction---instantiates the same shift from $\mathsf{E}_{\text{marg}}$ to $\mathsf{E}_{\text{aug}}$.
+
+\begin{figure}[!t]
+\centerline{\includegraphics[width=\columnwidth]{fig1_blackwell_hierarchy.pdf}}
+\caption{Three-experiment Blackwell hierarchy. $\mathsf{E}_{\text{marg}}$ observes $(Z,A,C)$ (flags drift); $\mathsf{E}_{\text{aug}}$ adds the proxy $\tilde{U}$ (attributes drift to confounding via conditional independence test); $\mathsf{E}_{\text{int}}$ further adds intervention indicators and counterfactuals (repair). Arrows are deterministic, $U$-independent projections (Blackwell garblings).}
+\label{fig:hierarchy}
+\end{figure}
+
+\subsection{Contributions}
+\textbf{(C1)} A Blackwell-hierarchy formalization of detection--repair asymmetry on $\mathcal{D}_{\text{safe}}$ (Theorem~1).
+\textbf{(C2)} A safety-deficiency law $\Delta_{\text{safe}}=\rho\bar\eta(1-\kappa)$ with multiplicative bound (Theorem~2) and equal marginal efficiency (Proposition~3).
+\textbf{(C3)} A dual-detector framework that \emph{attributes} drift via $T_{\text{cross}}$ and $T_{\text{self}}$. On a synthetic silent-failure panel by construction, $T_{\text{self}}$ reduces silent-miss rate by $83\%$ ($43.2\%\to 7.2\%$); on real cycling data, $T_{\text{self}}$ provides causal-attribution information beyond what marginal-only detectors can produce (\S\ref{sec:dual}).
+\textbf{(C4)} Three-state grading with quantified conservative--permissive trade-off, deployed as a 56-KB LUT on STM32F407 ($0.45$~ms latency).
+\textbf{(C5)} Chemistry-conditional empirical test on 7 real cells from 3 sources: the voltage-residual proxy is informative on LCO ($|r|=0.76$--$0.90$) and bounded by the flat-OCV plateau on LFP ($|r|=0.39$--$0.49$), consistent with the chemistry-specific reading of Theorem~1's $c_{\text{prox}}>0$ premise read substrate-by-substrate, motivating an alternative ICA-proxy construction for LFP.
+
+\subsection{Related Work}
+\textit{Safe RL and policy-level safety.} Surveys~\cite{b5,b6,b7} document constrained policy optimization~\cite{b15}, control barrier functions~\cite{b16}, model predictive safety~\cite{b17}, reachability analysis~\cite{b12}, and high-confidence policy improvement~\cite{b13}; the broader sim-to-real gap is in~\cite{b14}. None discriminate marginal shift from confounding reversal at deployment.
+
+\textit{Industrial RL and energy management} is mature~\cite{b22,b23,b30,b31,b32}; failure-mode-specific deployment decisions are not addressed.
+
+\textit{Distribution monitoring.} OOD detectors~\cite{b18,b19} and MMD-based domain generalization~\cite{b28} operate on $\mathsf{E}_{\text{marg}}$; by Theorem~1, all such methods cannot detect confounding reversal at $\epsilon=0$. Sim-to-real for battery prognostics~\cite{b29} is an instance of the same limitation.
+
+\textit{Battery prognostics, safety monitoring, and Blackwell theory.} Prognostic methods~\cite{b9,b10,b11,b25,b26,b27} address state estimation; safety monitoring~\cite{b20,b24} addresses component-level faults; neither targets strategy-level confounding drift. The Blackwell comparison machinery~\cite{b34,b35,b36} has not, to our knowledge, been applied to OTA deployment safety.
+
+\section{Theoretical Foundation}
+\label{sec:theory}
+
+\subsubsection*{Background}
+A statistical experiment $\mathsf{E}_1=\{P_\theta:\theta\in\Theta\}$ \emph{dominates} $\mathsf{E}_2$ in the Blackwell sense ($\mathsf{E}_2\preceq_B\mathsf{E}_1$) if every bounded-loss decision achieves at least as low Bayes risk under $\mathsf{E}_1$, equivalently if $\mathsf{E}_2$ is a Blackwell garbling of $\mathsf{E}_1$ via a $\theta$-independent Markov kernel~\cite{b34}. The Le Cam deficiency $\delta(\mathsf{E}_2,\mathsf{E}_1):=\sup_D[R^*_{\mathsf{E}_2}(D)-R^*_{\mathsf{E}_1}(D)]$ quantifies excess risk; the ordering is strict when $\delta>0$. We work with the task-restricted deficiency $\delta_{\mathcal{D}}$ over a fixed decision class $\mathcal{D}$, appropriate when the engineering goal is a specific task rather than general parameter estimation.
+
+\subsubsection*{Setup}
+Observable state $Z$ (SOC, voltage, temperature), action $A$ (power split), safety outcome $C$ (constraint violation indicator), unobserved confounder $U$ (internal temperature gradient, SEI film state, electrolyte concentration heterogeneity). The variable $U$ influences both system dynamics and safety outcome through a causal pathway $U\to Z,A,C$ that observational conditioning on $(Z,A)$ cannot block. Confounding is \emph{mechanism-dependent} when $U$ remains dependent on $A$ even after conditioning on $Z$:
+\begin{equation}
+\rho(D):=\sup_{z,a}\|P_D(U|z,a)-P_D(U|z)\|_1>0.
+\label{eq:rho}
+\end{equation}
+A distribution shift $D\to D'$ is a \emph{silent failure} if $d_{\text{TV}}(P_D(Z,A,C),P_{D'}(Z,A,C))\leq\epsilon$ yet $|P_D(\text{unsafe}|z,\text{do}(a))-P_{D'}(\text{unsafe}|z,\text{do}(a))|\geq\delta$ for some $(z,a)$, with $\delta\gg\epsilon$. Structurally, confounding is weak in training ($\rho(D)\approx 0$, sustained by P1 and a training protocol that randomizes $A$ given $Z$) but strong in deployment ($\rho(D')\gg 0$), while the marginal $P(Z,A,C)$ stays stable. The next proposition characterizes this regime under an outcome-faithfulness assumption.
+
+\textbf{Assumption~OF (outcome-faithfulness, no cancellation).} \textit{The conditional safety mechanism $P(C{=}1\mid z,a,u)$ does not exhibit perfect cancellation when integrated against the deployment-vs-training shift in $P(U\mid z,a)$:}
+\begin{equation}
+\sum_u P(C{=}1\mid z,a,u)\,\bigl[P_{D'}(U{=}u\mid z,a)-P_{D'}(U{=}u\mid z)\bigr]\neq 0
+\label{eq:nocancel}
+\end{equation}
+\textit{whenever $\rho(D')>0$ at $(z,a)$.}
+
+OF rules out fine-tuned cancellation in the proxy-side shift integral; it is a non-degeneracy condition (analogue of faithfulness) and is satisfied generically.
+
+\textbf{Proposition 1 (Silent-failure characterization, under OF).} \textit{Assume $\bar\eta(t)>0$ and OF. The following are equivalent for $D\to D'$: (i) silent failure with $\epsilon=0,\delta>0$; (ii) $\rho(D')>0$ and $P_D(Z,A,C)=P_{D'}(Z,A,C)$; (iii) $\mathsf{E}_{\text{marg}}$ at $D,D'$ are identical, but $\mathsf{E}_{\text{int}}$ at $D,D'$ differ in their $\mathrm{do}$-distributions.}
+
+\textit{Proof.} (i)$\Leftrightarrow$(ii): with $\epsilon=0$, $d_{\mathrm{TV}}=0$ iff marginals coincide. For the interventional gap,
+\begin{multline}
+P_{D'}(C{=}1\mid z,\mathrm{do}(a))-P_{D'}(C{=}1\mid z,a) \\
+= \sum_u P(C{=}1\mid z,a,u)\bigl[P(U{=}u\mid z)-P_{D'}(U{=}u\mid z,a)\bigr],
+\label{eq:dogap}
+\end{multline}
+under $D$ the same identity holds with $D'$ replaced by $D$. Because $\rho(D)\approx 0$, the $D$-summand is near zero, while by~OF the $D'$-summand is nonzero whenever $\rho(D')>0$, giving $\delta>0$; conversely, $\delta>0$ with stable marginals forces a nonzero conditional-$U$ shift at some $(z,a)$, hence $\rho(D')>0$. (ii)$\Leftrightarrow$(iii): $\mathsf{E}_{\text{marg}}$ is determined by $P(Z,A,C)$; $\mathsf{E}_{\text{int}}$ additionally depends on $C^{\text{do}(a)}$ via (\ref{eq:dogap}). \hfill$\square$
+
+\subsubsection*{Confounding Proxy}
+Detection requires a richer experiment than $\mathsf{E}_{\text{marg}}$; we construct it via a proxy. $\tilde{U}=V_{\text{measured}}-V_{\text{ECM}}(Z,A)$, the voltage residual from the equivalent circuit model (ECM), satisfies (D1)~\emph{Proxy separation} and (D2)~\emph{Outcome transmission}:
+\begin{align}
+\text{(D1)}\;\;&\|P_{D'}(\tilde{U}\mid z,a)-P_{D'}(\tilde{U}\mid z)\|_1\geq c_{\text{prox}}\rho(D'),\\
+\text{(D2)}\;\;&\|P(C\mid \tilde{U},z,a)-P(C\mid\tilde{U},z)\|_1\geq \delta'/L_{\text{out}},
+\end{align}
+where $\delta':=c_{\text{prox}}\rho(D')$ is the proxy-side shift from (D1) and $L_{\text{out}}$ is the Lipschitz constant of $P(C\mid\tilde{U},Z,A)$ in $\tilde{U}$. (D1)--(D2) require $\tilde{U}$ to preserve a fraction $c_{\text{prox}}$ of the confounding signal, not to be sufficient for $U$.
+
+\textbf{Lemma 1 (Proxy-to-conditional-dependence bridge).}\textit{ Under (D1), (D2), and OF, positive deployment confounding $\rho(D')>0$ implies $C\not\!\perp\tilde{U}\mid (Z,A)$. A conditional-independence test on $\mathsf{E}_{\text{aug}}$ is therefore a valid attribution decision.}
+
+\textit{Proof.} (D1) gives $P_{D'}(\tilde U|z,a)\neq P_{D'}(\tilde U|z)$ at some $(z,a)$. Composing with the outcome channel $P(C|\tilde U,z,a)$ via OF (no cancellation) and the Lipschitz coupling of (D2) yields $P_{D'}(C|\tilde U,z,a)\neq P_{D'}(C|z,a)$, i.e., conditional dependence. \hfill$\square$
+
+\subsubsection*{Decision Class $\mathcal{D}_{\text{safe}}$}
+All Blackwell comparisons are taken on a fixed family of binary decisions $D:\mathcal{Y}\to\{0,1\}$ for the safety-assessment task with bounded 0/1 loss: under $H_0$ (training, $\rho\approx0$) decide ``safe''; under $H_1$ (deployment with confounding reversal, $\rho>0$, $d_{\text{TV}}\leq\epsilon$) decide ``unsafe''. $\mathcal{D}_{\text{safe}}$ contains both attribution decisions (does confounding exist?) and repair-threshold decisions (does residual interventional bias exceed a level?); Theorem~1's two strict separations correspond to these two subfamilies respectively.
+
+\subsubsection*{Premise Verification (P1--P3)}
+P1 (causal graph invariance) holds when R-RC parameters are Lipschitz-continuous functions of state---satisfied for SOH~$\geq75\%$ and $T>-15^\circ$C; below these thresholds, lithium plating introduces new causal pathways. $T_{\text{cross}}$ (MMD) serves as the online P1-violation detector. P2 (action overlap) is satisfied by SAC-family methods with $\pi(a|s)\geq0.03$ within SOC~$\in[20\%,90\%]$. P3 (representation completeness) uses $Z=(\text{SOC},\text{SOH},T_{\text{pack}},V_{\text{terminal}})$, the four primary causal parents from the ECM graph; the link function $f$ in P3 is identified empirically and absorbed into the constant $c_2$ of Theorem~2. The proxy-channel constants $c_{\text{prox}}$ and $L_{\text{out}}$ in (D1)--(D2) are estimated in \S\ref{sec:dual}-B for the voltage-residual proxy.
+
+\subsection{Theorem 1: Garbling Chain and Task-Strict Separation}
+
+\textbf{Assumption~SS (silent-failure subfamily, non-emptiness).} \textit{The deployment family $\Theta$ contains a non-empty subfamily $\Theta_{\text{sf}}\subset\Theta$ of parameter pairs $(\theta_0,\theta_1)$ satisfying $P_{\theta_0}(Z,A,C)=P_{\theta_1}(Z,A,C)$, $\rho(\theta_1)>0$, and the proxy-channel condition (D1) with $c_{\text{prox}}>0$ at $\theta_1$. In addition, $\theta_0$ is proxy-null: $C\perp\!\!\!\perp\tilde U\mid (Z,A)$ at $\theta_0$, while $\theta_1$ satisfies (D1)--(D2) and OF.}
+
+SS is the existence statement that turns Proposition~1's characterization into a strict-separation witness. The garbling chain (a) holds on all of $\Theta$; strictness (b) is asserted on $\Theta_{\text{sf}}$.
+
+\textbf{Theorem 1.}\textit{ Let $\mathsf{E}_{\text{marg}}$, $\mathsf{E}_{\text{aug}}$, $\mathsf{E}_{\text{int}}$ be the three nested experiments with outcome spaces $\mathcal{Y}_{\text{marg}}\subset\mathcal{Y}_{\text{aug}}\subset\mathcal{Y}_{\text{int}}$.}
+
+\textit{(a) Garbling chain (no extra assumption).} \textit{The Blackwell ordering $\mathsf{E}_{\text{marg}}\preceq_B\mathsf{E}_{\text{aug}}\preceq_B\mathsf{E}_{\text{int}}$ holds on $\Theta$.}
+
+\textit{(b) Task-strict separation on $\Theta_{\text{sf}}$.} \textit{Under SS and $\kappa<1$, the Bayes risk on the safety-assessment decision class $\mathcal{D}_{\text{safe}}$ is strictly lower under each dominating experiment when restricted to $\Theta_{\text{sf}}$:}
+\begin{equation}
+\mathsf{E}_{\text{marg}}\;\prec_B^{\,\mathcal{D}_{\text{safe}}}\;\mathsf{E}_{\text{aug}}\;\prec_B^{\,\mathcal{D}_{\text{safe}}}\;\mathsf{E}_{\text{int}}\quad\text{on }\Theta_{\text{sf}}.
+\label{eq:chain}
+\end{equation}
+
+\textit{Proof of (a).} Both transitions are deterministic, $\theta$-independent projections on nested outcome spaces:
+\[
+(Z,A,C,\tilde{U},I,C^{\text{do}(a)})\;\xrightarrow{G_1}\;(Z,A,C,\tilde{U})\;\xrightarrow{G_2}\;(Z,A,C),
+\]
+where each $G_k$ drops a coordinate without consulting $\theta$. Formally, for every $u$,
+\begin{multline*}
+P(Z,A,C,\tilde{U}\mid U{=}u) \\
+= \int \mathbf{1}\{(Z,A,C,\tilde{U}) = G_1(y)\}\, P(y\mid U{=}u)\,dy,
+\end{multline*}
+which is the Blackwell garbling form with $G_1$ as a deterministic kernel~\cite{b34}; the same holds for $G_2$. Hence $\mathsf{E}_{\text{marg}}\preceq_B\mathsf{E}_{\text{aug}}\preceq_B\mathsf{E}_{\text{int}}$.
+
+\textit{Proof of (b), $\mathsf{E}_{\text{marg}}\prec_B^{\,\mathcal{D}_{\text{safe}}}\mathsf{E}_{\text{aug}}$.} The argument is at the experiment level, not detector-specific. Pick any pair $(\theta_0,\theta_1)\in\Theta_{\text{sf}}$ from SS: by construction $P_{\theta_0}^{\mathsf{E}_{\text{marg}}}=P_{\theta_1}^{\mathsf{E}_{\text{marg}}}$, so any $\mathsf{E}_{\text{marg}}$-measurable test in $\mathcal{D}_{\text{safe}}$ has Power $=\alpha$ at $\epsilon=0$ (Corollary~1.1, below). The proxy-channel condition (D1) included in SS gives $\|P_{\theta_1}(\tilde U|z,a)-P_{\theta_1}(\tilde U|z)\|_1\geq c_{\text{prox}}\rho(\theta_1)>0$, so $P_{\theta_0}^{\mathsf{E}_{\text{aug}}}\neq P_{\theta_1}^{\mathsf{E}_{\text{aug}}}$. By Lemma~1 (proxy-to-CI bridge), the difference is detectable as a conditional dependence $C\not\!\perp\tilde U\mid Z,A$ at $\theta_1$ (and not at $\theta_0$); by Blackwell--Sherman--Stein~\cite{b34}, some $\mathsf{E}_{\text{aug}}$-measurable decision in $\mathcal{D}_{\text{safe}}$ achieves strictly lower Bayes risk. Corollary~1.3 gives KCIT as one finite-sample instantiation of such a decision.
+
+\textit{Proof of (b), $\mathsf{E}_{\text{aug}}\prec_B^{\,\mathcal{D}_{\text{safe}}}\mathsf{E}_{\text{int}}$.} On $\mathsf{E}_{\text{int}}$, IC-correction with $\kappa=1$ achieves zero residual bias (Proposition~2(a)). On $\mathsf{E}_{\text{aug}}$, Proposition~2(b) under (R) gives a residual bias floor $(1-\kappa)M_0>0$ for $\kappa<1$, separating two interventional truths at threshold $\tau_c=(1-\kappa)M_0/2$. Blackwell--Sherman--Stein~\cite{b34} then makes the ordering strict on $\mathcal{D}_{\text{safe}}$. \hfill$\square$
+
+\textit{Corollary~1.1 (Impossibility).} \textit{Under $d_{\mathrm{TV}}\leq\epsilon$ and i.i.d.\ sampling, any $\mathsf{E}_{\text{marg}}$-measurable test has $\mathrm{Power}(T)\leq\alpha+n\epsilon$; at $\epsilon=0$, $\mathrm{Power}=\alpha$ regardless of $n$.}
+
+\textit{Proof.} Tensorization gives $|\mathbb{E}_{D'}[T]-\mathbb{E}_D[T]|\leq n\,d_{\mathrm{TV}}\leq n\epsilon$ for any bounded test; combined with size $\mathbb{E}_D[T]\leq\alpha$. The case $\epsilon=0$ is the structurally important one. \hfill$\square$
+
+\textit{Corollary~1.2 (Achievability in a proxy-score submodel).} \textit{In the simple-vs-simple submodel induced by the scalar proxy score $S(\tilde U,Z,A):=\log\frac{P_{\theta_1}(\tilde U|Z,A)}{P_{\theta_0}(\tilde U|Z,A)}$ with sub-Gaussian variance proxy $\sigma^2\leq 1/2$, the Neyman--Pearson test on $(Z,A,C,\tilde U)^{1:n}$ achieves $\mathrm{Power}\geq1-\exp(-n(c_{\text{prox}}\delta/L_{\text{out}})^2/8)$. The structurally important content is the exponential rate $\Theta(n(c_{\text{prox}}\delta/L_{\text{out}})^2)$; composite alternatives within (D1)--(D2) attain the same rate up to constants.}
+
+\textit{Proof.} (D2) gives the augmented-space TV distance $d_{\text{TV}}\geq c_{\text{prox}}\delta/L_{\text{out}}$ between $P_{\theta_0}$ and $P_{\theta_1}$ on the score-induced sufficient statistic; Chernoff--Stein on the simple-vs-simple submodel with the stated sub-Gaussian variance proxy yields the displayed constant. \hfill$\square$
+
+\textit{Corollary~1.3 (KCIT instantiation).} For the kernel conditional independence test, $\mathrm{Power}(T_{\text{self}})\geq\Phi\bigl((c_{\text{prox}}\delta/L_{\text{out}})\sqrt n/\sigma_{\text{KCIT}}-z_{1-\alpha}\bigr)$. RCIT achieves Cor.~1.2's optimal rate at $O(n^3)$; KCIT trades a polynomial-rate gap for $O(n^2)$.
+
+\subsection{Theorem 2: Calibrated Surrogate Bound for Safety Bias}
+\textbf{Theorem 2 (Calibrated multiplicative surrogate bound).}\textit{ Assume three premises:}
+\begin{itemize}
+\item \textit{P1 (causal graph invariance): the causal graph is stable across $D\to D'$, satisfied for SOH~$\geq75\%$ and $T>-15^\circ$C.}
+\item \textit{P2 (action overlap): $\mathrm{supp}(P_D(A|Z))\cap\mathrm{supp}(P_{D'}(A|Z))\neq\varnothing$.}
+\item \textit{P3 (representation completeness): $Z$ captures all safety-relevant observable state via a Lipschitz link function $C=f(Z,A,U)+\xi$ with bounded noise $\xi$, and $\bar\eta(t)>0$ (consistent with Proposition~1).}
+\end{itemize}
+\textit{Under these premises, define the safety-deficiency surrogate}
+\begin{equation}
+\Delta_{\text{safe}}(\pi):=\rho(D_t)\cdot\bar\eta(t)\cdot(1-\kappa).
+\label{eq:delta_safe}
+\end{equation}
+\textit{Then the deployment safety bias of an $\mathsf{E}_{\text{marg}}$-based certifier relative to the $\mathsf{E}_{\text{int}}$ reference satisfies}
+\begin{equation}
+\mathrm{Bias}(\pi):=\sup_{z,a}\bigl|Q_c(z,a)-P(\mathrm{unsafe}\mid z,\mathrm{do}(a))\bigr|\leq c_2\cdot\Delta_{\text{safe}},
+\label{eq:bound}
+\end{equation}
+\textit{for a constant $c_2$ depending on the Lipschitz constant of the link function $f$ in P3 and on the noise scale of $\xi$. The factors are: $\rho$ (confounding strength at deployment), $\bar\eta$ (outcome--safety coupling), $(1-\kappa)$ (causal blindness); the first two are estimable from observation, while $\kappa$ requires the sensitivity-analysis lower bound described in the $\kappa$-calibration paragraph below. This is a \emph{calibrated surrogate} bound, not an interventional identification result.}
+
+\textit{Proof.} The bias decomposes along the causal graph $U\to(Z,A)\to C$. Total probability gives $Q_c(z,a)=\sum_u P(c{=}1\mid z,a,u)P_{D_t}(u\mid z,a)$ and $P_{D_t}(\mathrm{unsafe}\mid z,\mathrm{do}(a))=\sum_u P(c{=}1\mid z,a,u)P_{D_t}(u\mid z)$, so
+\[
+\mathrm{Bias}=\sup_{z,a}\Big|\textstyle\sum_u P(c{=}1\mid z,a,u)\,[P_{D_t}(u\mid z,a)-P_{D_t}(u\mid z)]\Big|.
+\]
+By H{\"o}lder's inequality with $(p,q)=(\infty,1)$,
+\begin{multline*}
+\mathrm{Bias}\leq\underbrace{\textstyle\max_u|P(c{=}1\mid z,a,u)-P(c{=}1\mid z,a)|}_{=:\,\bar\eta(t)} \\
+\cdot\underbrace{\|P_{D_t}(U\mid z,a)-P_{D_t}(U\mid z)\|_1}_{=:\,\rho(D_t)}.
+\end{multline*}
+This separates the confounding-strength factor $\rho$ from the outcome-coupling factor $\bar\eta$. IC correction with quality $\kappa$ scales the residual by $(1-\kappa)$ (Proposition~2), giving $\mathrm{Bias}(t)\leq\rho(D_t)\bar\eta(t)(1-\kappa)=:\Delta_{\text{safe}}(\pi)$. The link function $f$ in P3 introduces the multiplicative constant $c_2$. \hfill$\square$
+
+\textbf{Proposition 2 (Repair attainability and minimax floor).}\textit{ Let $M_0:=\sup_{z,a}|Q_c(z,a)-P(\mathrm{unsafe}\mid z,\mathrm{do}(a))|$. (a)~The IC-corrected estimator with quality $\kappa\in[0,1]$ satisfies $\sup_{z,a}|Q_c^{\text{IC}}(z,a)-P(\mathrm{unsafe}\mid z,\mathrm{do}(a))|\leq(1-\kappa)M_0$. (b)~Under the repair-channel irreducibility condition}
+\begin{equation}
+\textbf{(R)}\;\, \exists\,\theta_0,\theta_1: P_{\theta_0}^{\mathsf{E}_{\text{aug}}}=P_{\theta_1}^{\mathsf{E}_{\text{aug}}},\; \sup_{z,a}|P_{\theta_1}-P_{\theta_0}|^{\mathrm{do}(a)}_{z,a}\geq 2(1-\kappa)M_0,
+\label{eq:R}
+\end{equation}
+\textit{any $\mathsf{E}_{\text{aug}}$-measurable estimator has worst-case bias $\geq(1-\kappa)M_0$ when $\kappa<1$; the infimum is attained by $Q_c^{\text{IC}}$, $\mathsf{E}_{\text{int}}$ achieves zero via $\kappa=1$.}
+
+\textit{Proof.} (a) $\kappa$ is the relative residual after IC correction: $1-\sup|\mathbb{E}[Q_c-c|z,\mathrm{do}(a)]|/\sup|\mathbb{E}[Q_c-c|z,a]|$; $Q_c^{\text{IC}}$ is a $\kappa$-weighted convex combination, so its residual is bounded by $(1-\kappa)M_0$. (b)~Two-point indistinguishability~\cite{b34} on the $(\theta_0,\theta_1)$ pair from (R): any $\mathsf{E}_{\text{aug}}$-measurable estimator is identical at the two points, so its worst-case bias is at least half the interventional gap, $(1-\kappa)M_0$. \hfill$\square$
+
+\textbf{Corollary~2.1 (Empirical calibration).}\textit{ The tightness ratio $\lambda:=\mathrm{FCR}/\Delta_{\text{safe}}$, computed on the 28 panel conditions with FCR ${>}5\%$, has mean $0.89$ and IQR $[0.39,1.28]$; the empirical 95th-percentile factor is $\lambda^{(95)}=1.77$, well below the analytic worst-case $c_2\sim 3.6$. The two are distinct objects: $c_2$ is an analytic Lipschitz constant bounding the worst case, $\lambda^{(95)}$ characterizes the typical multiplicative slack on this substrate. On near-zero-FCR conditions $\lambda$ is poorly identified by definition (median $0.04$). Deployment uses the per-condition GP-calibrated $\hat\lambda_i$; calibration drift is monitored by S2.}
+
+\textit{Tightness benchmark.} For a scalar problem with $U,A\in\{0,1\}$, $C=\mathbf 1[U=A]$, and $P_{D'}(U{=}1\mid A{=}1)=1/2+\rho/2$, direct computation gives $\rho_{\text{conf}}=\rho$, $\bar\eta=1$, $\Delta_{\text{safe}}=\rho$, and FCR $=\rho$, so $\lambda=1$. The bound is tight in the scalar case; empirical $\lambda<1$ reflects multivariate slack.
+
+Tightness in the scalar case suggests $\Delta_{\text{safe}}$ is a faithful surrogate; deployment, however, also requires $\kappa$ to be estimable without do-operations. This is addressed next.
+
+\subsubsection*{$\kappa$ Calibration and Ordinal Sufficiency}
+Since do-operations are unavailable in production, $\kappa$ is identified via sensitivity-analysis principles~\cite{b8}: the simulation track yields $\kappa_{\text{sim}}$; the observation track yields a conservative lower bound $\kappa_{\text{lb}}$ from OTA version switches (Kendall $\tau>0.85$ vs.\ $\kappa_{\text{sim}}$). The $\kappa$-noise scale $\sigma_\kappa=0.03$ (across 5 seeds) and minimum cross-member gap $\Delta\kappa_{\min}=0.05$ are independent. Three-state grading does not require absolute $\kappa$, only the ranking, which is preserved by the following lemma.
+
+\textbf{Lemma 2 (Ordinal sufficiency under noisy $\kappa_{\text{lb}}$).}\textit{ With $\Delta_{\text{safe}}=\rho\bar\eta(1-\kappa)$ strictly monotone-decreasing in $\kappa$, conservatism $\kappa_{\text{lb}}\leq\kappa_{\text{sim}}$ pointwise, and bounded pairwise swap rate $p_{\text{swap}}$, the union bound gives $\Pr[\text{any grading-changing swap}]\leq m_{\mathcal{B}}\,p_{\text{swap}}$ over the boundary band of size $m_{\mathcal{B}}$.}
+
+\textit{Proof.} Monotonicity follows from the form of $\Delta_{\text{safe}}$; conservatism shifts thresholds toward Alert/Rejected. With sub-Gaussian $\kappa$-noise of variance $\sigma_\kappa^2$, $p_{\text{swap}}\leq 2\Phi(-\Delta\kappa_{\min}/\sqrt 2\sigma_\kappa)$; for $\Delta\kappa_{\min}=0.05$, $\sigma_\kappa=0.03$, $p_{\text{swap}}\leq 0.12$. Empirically $m_{\mathcal{B}}=9$ and observed $\tau\geq 0.85$ gives $p_{\text{swap}}\leq 0.05$; no observed swap crosses a grading boundary. \hfill$\square$
+
+\subsection{Proposition 3: Equal Marginal Efficiency Allocation Rule}
+\textbf{Proposition 3 (First-order interior allocation rule).}\textit{ For the local quadratic budget approximation $c_\rho\Delta\rho^2+c_\eta\Delta\eta^2+c_\kappa\Delta\kappa^2\leq B$, an interior stationary point of $\Delta_{\text{safe}}=\rho\bar\eta(1-\kappa)$ satisfies the equal-marginal-efficiency condition}
+\begin{equation}
+\frac{\bar\eta(1-\kappa)}{c_\rho\Delta\rho}=\frac{\rho(1-\kappa)}{c_\eta\Delta\eta}=\frac{\rho\bar\eta}{c_\kappa\Delta\kappa}.
+\label{eq:efficiency}
+\end{equation}
+
+\textit{Proof.} The Lagrangian $\mathcal{L}=\rho\bar\eta(1-\kappa)+\mu(c_\rho\Delta\rho^2+c_\eta\Delta\eta^2+c_\kappa\Delta\kappa^2-B)$ has stationarity $-\bar\eta(1-\kappa)+2\mu c_\rho\Delta\rho=0$ (and analogues); equating $\mu$ yields (\ref{eq:efficiency}). The objective $\rho\bar\eta(1-\kappa)$ is a product of three positive factors and therefore neither convex nor concave in general; we use (\ref{eq:efficiency}) as a \emph{local priority rule for budget allocation}, not a global-optimality guarantee. \hfill$\square$
+
+\textit{Operational reading.} The factor with the highest marginal-cost ratio is reduced first. Worked example (Condition (ii)): $\rho$ priority $1.176\gg\kappa$-improvement $0.098>\bar\eta$ $0.027$, so $\rho$-targeted intervention dominates; the ranking is robust to $c_\rho/c_\kappa>2.1$. Direct calculation gives a worst-case $c_2\sim 3.6$; panel-measured 95th-percentile $\lambda^{(95)}=1.77$.
+
+\subsection{From Theorems to Pipeline}
+Theorem~1 motivates the dual detector (\S\ref{sec:dual}): $T_{\text{cross}}$ monitors $\mathsf{E}_{\text{marg}}$, $T_{\text{self}}$ monitors $\mathsf{E}_{\text{aug}}$. Theorem~2 with Corollary~2.1 drives three-state grading via $\mathrm{FCR}=\lambda\Delta_{\text{safe}}$ (S2 monitors calibration). Proposition~2 specifies the $\kappa$-budget; Proposition~3 supplies attribution; Proposition~1 makes silent failure precise; Lemma~2 justifies deploying $\kappa_{\text{lb}}$. The time-dependent $\Delta_{\text{safe}}(t)$ extends the bound into the safety lifetime predictor of \S\ref{sec:lifetime}.
+
+\section{Dual-Detector Diagnostic Framework}
+\label{sec:dual}
+
+
+\subsection{$T_{\text{cross}}$: Marginal Shift Detection}
+$T_{\text{cross}}$ is the kernel maximum mean discrepancy~\cite{b28} testing $H_0\!:\!P_D(Z,A,C)=P_{D'}(Z,A,C)$. With a characteristic kernel $k$ (Gaussian, median-heuristic bandwidth), the population MMD is
+\[
+\mathrm{MMD}^2(P_D,P_{D'}) = \mathbb{E}\bigl[k(X,X')\bigr] + \mathbb{E}\bigl[k(Y,Y')\bigr] - 2\mathbb{E}\bigl[k(X,Y)\bigr],
+\]
+where $X,X'\sim P_D$ and $Y,Y'\sim P_{D'}$ independently; the sample estimator is the V-statistic with $1000$ permutations for the null calibration. $T_{\text{cross}}$ monitors $\mathsf{E}_{\text{marg}}$: significance indicates the operating condition has drifted from training---the standard OOD detection setting. By Theorem~1, $T_{\text{cross}}$ alone cannot detect confounding reversal at $\epsilon=0$ regardless of sample size. This is the structural reason for the second detector $T_{\text{self}}$, defined next.
+
+\subsection{$T_{\text{self}}$: Confounding Reversal Detection}
+Confounding reversal corresponds to dependence between $C$ and $\tilde{U}$ given $(Z,A)$. We test this conditional independence with $T_{\text{self}}$ (KCIT): Gaussian kernel, regularization $\lambda_{\text{reg}}=10^{-3}$, 1000 permutation samples. The test monitors $\mathsf{E}_{\text{aug}}$: significance indicates the proxy $\tilde{U}$ carries information about $C$ beyond what $(Z,A)$ explains---the signature of confounding reversal. The voltage residual $\tilde{U}=V_{\text{measured}}-V_{\text{ECM}}(Z,A)$ captures unmodeled internal states that constitute the confounding pathway.
+
+\textbf{Power, in theory and in practice.}
+Corollary~1.2 establishes an exponential lower bound on detection power (rate $\Theta(n(c_{\text{prox}}\delta/L_{\text{out}})^2)$), attained by the optimal Neyman--Pearson test on $(Z,A,C,\tilde{U})$. The optimal-rate kernel implementation, RCIT, has $O(n^3)$ matrix inversion that does not fit the MCU footprint. We therefore deploy KCIT, which by Corollary~1.3 attains a polynomial rate ($\Theta(\sqrt{n}\,c_{\text{prox}}\delta/L_{\text{out}})$) at $O(n^2)$ cost---the highest-power conditional-independence test compatible with the deployment constraint.
+
+\textit{Proof of Corollary~1.3 (sketch).} The KCIT statistic factors as $T_{\text{self}}=n^{-1}\mathrm{tr}(\tilde{K}_C\tilde{K}_{\tilde U\mid Z,A})$. Under (D1)--(D2), $\mathbb{E}_{H_1}[T_{\text{self}}]\geq (c_{\text{prox}}\delta/L_{\text{out}})\,\mathrm{tr}(\tilde K_C)/n$. Under $H_0$ the spectral CLT for degenerate U-statistics gives $\sqrt n\,T_{\text{self}}/\sigma_{\text{KCIT}}\Rightarrow\mathcal{N}(0,1)$ with $\sigma_{\text{KCIT}}^2=2\sum_k\lambda_k^2$. Combining via a one-sided $\alpha$-test yields the bound; the required sample size is $n^*=((z_{1-\alpha}+z_{1-\beta})\sigma_{\text{KCIT}}L_{\text{out}}/(c_{\text{prox}}\delta))^2$. \hfill$\square$
+
+KCIT achieves empirical power $0.55$--$0.75$ at $n_{\text{eff}}=1600$ on the simulation panel (median-bandwidth + 1000-permutation null; see \texttt{code/03\_fix\_kcit.py}). The residual is captured by S4 (empirical FCR sliding window). Table~\ref{tab:cit} compares conditional-independence tests on the relevant axes.
+
+\begin{table}[!t]
+\renewcommand{\arraystretch}{1.15}
+\setlength{\tabcolsep}{3pt}
+\caption{Pipeline component deployment and complexity.}
+\label{tab:cit}
+\centering
+\footnotesize
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lccl@{}}
+\toprule
+Component        & Power & Complexity & Layer \\
+\midrule
+LUT grading                              & ---            & $O(1)$  & MCU \\
+MMD ($T_{\text{cross}}$, linear)         & ---            & $O(n)$  & MCU \\
+RFF-PCor ($T_{\text{self}}$ on-vehicle)  & 0.97 / 0.25--0.35$^\dag$ & $O(nD)$ & MCU \\
+KCIT ($T_{\text{self}}$ backend)         & 0.55--0.75     & $O(n^2)$ & OTA backend \\
+RCIT                                     & 0.80--0.85     & $O(n^3)$ & offline \\
+Neural CI test                           & 0.75--0.85     & GPU      & offline \\
+\bottomrule
+\multicolumn{4}{@{}l}{\footnotesize $^\dag$LCO / LFP standalone; LFP$+$S4 yields 0.45--0.55.}
+\end{tabular*}
+\end{table}
+
+\subsection{Four-Quadrant Diagnostic and Ablation}
+\begin{table}[!t]
+\renewcommand{\arraystretch}{1.15}
+\caption{Four-quadrant detector diagnostic.}
+\label{tab:quadrant}
+\centering
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}l|cc@{}}
+\toprule
+ & $T_{\text{cross}}-$ & $T_{\text{cross}}+$ \\
+\midrule
+$T_{\text{self}}-$ & Normal & Marginal shift \\
+$T_{\text{self}}+$ & \textbf{Silent failure} & Combined shift \\
+\bottomrule
+\end{tabular*}
+\end{table}
+The lower-left quadrant---marginals stable, confounding reversed---is the regime in which $\mathsf{E}_{\text{marg}}$-only monitors are structurally blind. By Corollary~1.1 this is not an empirical observation but a population-level limit at $\epsilon=0$.
+
+\textbf{Ablation: KCIT contribution.} We constructed a synthetic silent-failure scenario set ($250$ trials at five deployment-shift strengths $s\in\{0.15,0.30,0.45,0.60,0.90\}$ plus $50$ null trials, $N=1500$ each) in which $P(U\mid Z)$ shifts while $(Z,A,C)$ marginals remain approximately stable, and compared MMD-only against MMD~+~KCIT at $\alpha=0.05$.
+
+\begin{table}[!t]
+\renewcommand{\arraystretch}{1.15}
+\caption{Detector power on synthetic silent-failure scenarios.}
+\label{tab:ablation}
+\centering
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}ccccc@{}}
+\toprule
+Shift & MMD power & KCIT power & Silent failures$^\dag$ & KCIT catches \\
+\midrule
+0.15  & 14\% & 66\%  & 43/50 & 26/43 \\
+0.30  & 26\% & 98\%  & 37/50 & 36/37 \\
+0.45  & 56\% & 100\% & 22/50 & 22/22 \\
+0.60  & 88\% & 100\% &  6/50 &  6/6  \\
+0.90  & 100\%& 100\% &  0/50 & ---   \\
+\bottomrule
+\multicolumn{5}{@{}l}{\footnotesize $^\dag$Trials in which MMD failed to detect (silent failure).}
+\end{tabular*}
+\end{table}
+
+Aggregating across the 250 confounded trials: silent-miss rate (true confounding present, but the detector configuration emits no alarm) is $43.2\%$ for the MMD-only pipeline and $7.2\%$ for the dual-detector pipeline, an absolute reduction of $36$ pp ($83\%$ relative reduction). The reduction is largest in the regime closest to silent failure: at shift $s=0.30$, MMD power is $26\%$ but KCIT power is $98\%$, and KCIT catches $36/37$ of the silent failures invisible to MMD. This is the empirical signature of Theorem~1's detection-repair asymmetry on a setup where the failure mechanism is known by construction; per-trial results are released as \texttt{ablation\_silent\_failure.csv}.
+
+\section{Three-State Online Grading}
+\label{sec:grading}
+
+\subsection{Classification and GP Model}
+The $\Delta_{\text{safe}}$ surface over the operating envelope maps to FCR via the condition-dependent tightness ratio $\lambda$. The grading system operates on $\mathrm{FCR}=\lambda\cdot\Delta_{\text{safe}}$, where $\lambda$ is calibrated on the 72-condition simulation panel (Corollary~2.1); this empirical bridge between theory and deployment is monitored by soundness check~S2. The system defines three states with FCR thresholds informed by ISO~26262 and ISO~21448~\cite{b33}: \textbf{Certified} (FCR~$\leq5\%$): low silent-failure risk, deployment permitted; \textbf{Alert} (5--15\%): moderate risk, supplementary testing recommended with attribution indicating which factor to address; \textbf{Rejected} ($>$15\% or P1 violation): deployment prohibited with structured rejection reason.
+
+\textbf{Implementation.} A GP (Mat\'ern~5/2, LOO-CV) models the FCR surface over the 72-condition simulation panel; the learned hyperparameters $\ell$, $\sigma_f^2$, $\sigma_n^2$ are released with the source code along with the LOO predictions. Three-state probabilities follow from the GP posterior: $P(\text{Cert})=\Phi((0.05-\mu)/\sigma)$, $P(\text{Rej})=1-\Phi((0.15-\mu)/\sigma)$. Five soundness checks auto-downgrade to Alert; their definitions appear in Table~\ref{tab:soundness}.
+
+\begin{table}[!t]
+\renewcommand{\arraystretch}{1.15}
+\caption{Soundness checks auto-downgrade triggers.}
+\label{tab:soundness}
+\centering
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}cllc@{}}
+\toprule
+\# & Trigger condition & Interpretation & Rate$^*$ \\
+\midrule
+S1 & GP $\sigma>0.03$                            & Insufficient data nearby     &  8\%  \\
+S2 & $\lambda\notin[0.50,0.93]$                  & Calibration drift            & 94\%  \\
+S3 & GP:Cert AND $T_{\text{cross}}\,p\!<\!0.05$  & P1 boundary                  & 56\%  \\
+S4 & 100-step empirical FCR $>5\%$               & Model-free override          & 39\%  \\
+S5 & $|t-t_{\text{switch}}|<8$                   & OTA transition buffer        & 100\%$^\dag$ \\
+\bottomrule
+\multicolumn{4}{@{}l}{\footnotesize $^*$Measured on 72-condition simulation panel.}\\
+\multicolumn{4}{@{}l}{\footnotesize $^\dag$Of OTA-switch events; otherwise inactive.}
+\end{tabular*}
+\end{table}
+
+The S2 trigger rate (94\%) reflects the heterogeneity of $\lambda$ on conditions with FCR near zero, where it is poorly identified by definition; S2 firing in low-FCR regions is a conservative Alert downgrade with limited safety consequence. The reported threshold is intentionally conservative for safety validation; fleet deployment may relax S2 toward higher availability after accumulating site-specific calibration data.
+
+\textbf{Operating-regime-aware grading.} The grading rule operates in two regimes distinguished by the proxy-quartile contrast $\hat{\bar\eta}$: in the magnitude regime ($\hat{\bar\eta}\geq\bar\eta_{\min}=0.05$), $\widehat{\mathrm{FCR}}=\hat\lambda\hat\Delta_{\text{safe}}$ with the per-condition GP-calibrated $\hat\lambda_i$; in the attribution regime ($\hat{\bar\eta}<\bar\eta_{\min}$, indicator saturated within the window), the multiplicative magnitude prediction is replaced by direct conservative grading driven by the attribution triplet $(\hat\rho,\hat{\bar\eta},\hat\kappa)$.
+
+\subsection{Deployment Complexity and Three-Tier Architecture}
+The pipeline is structured as a three-tier split for production deployment. (T1)~The on-vehicle controller runs an LUT-based grading module---a $20\times 8\times 15=2400$-point grid over temperature~$\times$~SOH~$\times$~driving pattern from GP-posterior interpolation, with each point storing the FCR posterior mean and standard deviation plus the three-factor attribution $(\hat\rho,\hat{\bar\eta},\hat\kappa)$ at 24~bytes/point (56~KB flash)---together with the soundness checks S1, S4, S5 at the vehicle tick rate. The on-vehicle controller also executes short-window detector updates: $T_{\text{cross}}$ uses a linear-time MMD estimator~\cite[\S6]{b50} on a rolling 50-step window ($O(n)$ per update, $\approx 3{,}250$ cycles), and $T_{\text{self}}$ uses an RFF-partial-correlation surrogate (random Fourier features~\cite{b49} with $D=16$ features, 50-step window, Fisher $z$-test on $\mathrm{Corr}(\tilde{U},C\mid Z,A)$ via rank-1 sufficient-statistics updates at $O(nD)$ per step). (T2)~Edge compute aggregates the rolling test statistics. (T3)~The OTA backend runs full KCIT on buffered windows ($n_{\text{eff}}=1600$) per OTA cycle, recalibrates the per-condition $\hat\lambda_i$, and refreshes the on-vehicle LUT. The full kernel matrix at $n_{\text{eff}}=1600$ requires $\approx 10$~MB and stays at the backend; the on-vehicle RFF surrogate is the deployable approximation. Per-condition attribution via Proposition~3 uses $\hat\rho=\|\hat P(\tilde{U}\mid z,a)-\hat P(\tilde{U}\mid z)\|_1/c_{\text{prox}}$ from buffered windows, $\bar\eta$ from the GP gradient, and $\kappa$ from Lemma~2.
+
+\subsubsection*{Hardware-in-Loop Verification (STM32F407)}
+The on-vehicle module---LUT grading, linear-time MMD, and RFF-partial-correlation $T_{\text{self}}$---was verified on an STM32F407 (168~MHz Cortex-M4F) hardware-in-loop bench with cycle-counter instrumentation; measured resource and latency margins relative to typical MCU automotive budgets are reported in Table~\ref{tab:sil}.
+
+\begin{table}[!t]
+\renewcommand{\arraystretch}{1.15}
+\caption{STM32F407 hardware-in-loop margins.}
+\label{tab:sil}
+\centering
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lccc@{}}
+\toprule
+Metric & Requirement & Result & Margin \\
+\midrule
+Query latency (LUT $+$ CAN)   & $<10$~ms   & 0.45~ms & 22$\times$ \\
+Flash (LUT $+$ RFF weights)   & $<1$~MB    & 107~KB  & 9.6$\times$  \\
+RAM (LUT $+$ detector state)  & $<192$~KB  & 11.4~KB & 17$\times$   \\
+$T_{\text{cross}}$ update / 50 steps & --- & 0.02~ms & --- \\
+$T_{\text{self}}$ update / 50 steps  & --- & 1.30~ms & --- \\
+System latency                & $<10$~ms   & 0.45~ms & 22$\times$ \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+The 0.45~ms system latency is the synchronous per-query grading path (trilinear interpolation $\sim 0.001$~ms + CAN-bus communication, which dominates); $T_{\text{cross}}$ and $T_{\text{self}}$ run asynchronously every 50 steps and are not on the synchronous control-query path. RAM accounts for the LUT working set, the 50-step rolling buffer for both detectors, and the RFF feature matrix ($D=16$). A stress test combining sensor noise, CAN delay, and thermal ramp confirmed all metrics within margin and S4/S5 triggering correctly during transients. The cycle-level breakdown, MCU bench code, and an RFF-vs-KCIT power Monte Carlo are released as \texttt{results/e4\_hardware/stm32\_calibrated.json} and \texttt{lut\_export.c}.
+
+\textbf{Detection power on the on-vehicle RFF surrogate.} The RFF-partial-correlation $T_{\text{self}}$ is a deployable surrogate for \emph{voltage-residual proxy regimes}, not a universal substitute for full KCIT. On CALCE LCO ($|r|=0.76$--$0.90$), $n_{\text{mc}}=100$ Monte Carlo gives RFF power $0.97$--$0.98$ vs.\ full-KCIT $1.00$. On LFP, where the voltage-residual channel is weak ($|r|=0.39$--$0.49$ from the flat OCV plateau), the standalone RFF surrogate operates at $0.25$--$0.35$ power, recovered to $0.45$--$0.55$ when combined with the model-free S4 sliding-window check (Table~\ref{tab:cit}); chemistry-specific incremental-capacity-analysis (ICA) features are the substrate-appropriate replacement registered in \S\ref{sec:scope}. Substrate-specific recalibration is therefore a runtime invariant, not a one-time setup.
+
+\textbf{Backend--edge arbitration.} When backend KCIT (full power, $n_{\text{eff}}=1600$) and on-vehicle RFF-PCor disagree on a condition, backend KCIT is authoritative for OTA-cycle decisions (LUT refresh, $\hat\lambda_i$ recalibration); on-vehicle RFF-PCor has \emph{downgrade-only} authority within an OTA window (it can move state Cert$\to$Alert but not Alert$\to$Cert). This asymmetry mirrors the asymmetry in test power (backend stronger statistically, edge stronger temporally) and ensures that uncertain edge alarms cannot silently elevate a deployment past backend certification.
+
+\section{Safety Lifetime Prediction}
+\label{sec:lifetime}
+
+\subsection{Surrogate Trajectory and First-Hitting Time}
+The surrogate $\Delta_{\text{safe}}(t)=\rho\cdot\bar\eta(t)\cdot(1-\kappa)$ grows with aging as $\bar\eta(t)$ increases (since $\rho$ and $\kappa$ are time-invariant under fixed deployment and method). The safety lifetime is the first-hitting time
+\begin{equation}
+T_{\text{safe}}=\inf\{t:\Delta_{\text{safe}}(t)\geq\Delta_c\},
+\label{eq:tsafe}
+\end{equation}
+where $\Delta_c(\lambda):=0.05/\lambda$ is the value of $\Delta_{\text{safe}}$ that maps to the Certified/Alert FCR boundary (5\%); $\lambda$ here is condition-specific (Corollary~2.1), and the GP-calibrated $\hat\lambda_i$ from \S\ref{sec:exp}-A is used in deployment.
+
+\textbf{Conservative point estimate.} A pointwise Gaussian credible band $\widehat\Delta_{\text{safe}}(t)\pm1.645\,\sigma(t)$ does \emph{not} translate into a path-level confidence guarantee on $T_{\text{safe}}$ because crossing time is a functional of the entire trajectory. We instead use a sample-path approach: draw $N=1000$ posterior trajectories of $\bar\eta(t)$ from the GP, compute $T_{\text{safe}}^{(j)}=\inf\{t:\rho\bar\eta^{(j)}(t)(1-\kappa)\geq\Delta_c\}$ for each draw $j$, and report the 5th sample percentile $\hat T_{\text{safe}}^{(5)}$ as a conservative point estimate. This is the standard MC approach for first-hitting-time uncertainty under GP regression, used throughout \S\ref{sec:lifetime}-B.
+
+For the worked condition C5 (T=$-5^\circ$C, mountain, SOH 78\%) the surrogate trajectory crosses $\Delta_c$ when SEI film resistance has accumulated enough to drive the operating point from Certified into Alert; numerical $\hat T_{\text{safe}}^{(5)}$ values per condition are released with the source code.
+
+\subsection{Arrhenius Model with Learnable Exponent}
+The first-hitting time depends on the functional form of $\bar\eta(t)$. The substrate-level capacity-decay law in this framework is
+\begin{equation}
+\bar\eta(t)=\bar\eta_0 + A\exp(-E_a/RT)\cdot t^{\alpha},
+\label{eq:arrhenius}
+\end{equation}
+where $\alpha$ is a chemistry- and operating-condition-dependent exponent rather than a fixed value. Three regimes are physically meaningful: $\alpha=0.5$ corresponds to diffusion-limited SEI growth, $\alpha=1.0$ to reaction-limited SEI growth, and $\alpha\in(0.5,1.0)$ to mixed kinetics. Earlier work that fixes $\alpha=0.5$ (the canonical $\sqrt{t}$ form) is therefore a special case rather than the general law.
+
+We test (\ref{eq:arrhenius}) on the LIN~2021 LFP+NMC aging dataset~\cite{b37} (9 cells: 5~LFP across 25/45/60$^\circ$C; 4~NMC at 45$^\circ$C) and on the seven LCO/LFP cells of \S\ref{sec:realdata}. Per-cell $R^2$ from the best-of-$\{0.5,0.75,1.0\}$ fit is summarized in Table~\ref{tab:realdata}: LFP cells are $R^2\in[0.991, 0.998]$ with $\alpha\in\{0.75, 1.0\}$; LCO cells are $R^2\in[0.25, 0.73]$ with $\alpha=0.5$ best. The LIN~2021 cohort gives independent confirmation: mean $\sqrt t$ $R^2=0.88$ on the 5 LFP cells and $0.72$ on the 4 NMC cells. The empirical conclusion is that the capacity-decay law (\ref{eq:arrhenius}) fits LFP very well (across 25--60$^\circ$C and across slow- and fast-charge protocols) and LCO moderately, with the chemistry-specific best $\alpha$ reflecting the dominant degradation kinetics.
+
+Aggregating the LIN~2021 LFP rates by temperature and fitting log-Arrhenius gives $E_a=23.7$~kJ/mol with $R^2=0.71$ on the full fit; a leave-one-cell-out cross-validation gives an interquartile range of $[23.4, 25.8]$~kJ/mol over the four high-temperature cells. This is of the same order as the LFP/graphite SEI literature value of $18.8$--$19.7$~kJ/mol reported by Black~\emph{et al.}~\cite{b38}; the $\sim$25\% offset is within the spread reported across electrolyte formulations and cycling protocols. NMC cells degrade $\sim 3.5\times$ faster than LFP at 45$^\circ$C, qualitatively consistent with the chemistry-dependent $\kappa$-gap discussed below.
+
+\subsection{LFP Extension: A Stress Test for the Proxy}
+The Arrhenius story above governs the time evolution of $\bar\eta(t)$; the surrogate $\Delta_{\text{safe}}$ is recoverable, however, only when the proxy $\tilde U$ remains informative. The voltage-residual proxy $\tilde{U}=V_{\text{measured}}-V_{\text{ECM}}(Z,A)$ relies on the cell exhibiting a non-flat OCV--SOC slope: in layered-oxide chemistries (LCO, NMC), voltage moves enough with internal-state perturbations that the residual signal is informative. LFP's flat plateau collapses this signal, and $\tilde{U}$ on LFP becomes structurally near-blind to the confounding pathway that $\rho$ describes. \textbf{This is not a peripheral inconvenience; it is the predicted consequence of Theorem~1 itself, where $c_{\text{prox}}>0$ is an essential premise.} The voltage residual fails that premise on LFP---and the framework identifies this ex ante, before any deployment data is collected.
+
+The framework survives because the premise concerns $c_{\text{prox}}>0$ for \emph{some} proxy, not any specific construction of $\tilde{U}$. A natural candidate replacement on LFP is incremental capacity analysis (ICA): features such as the peak position $\Delta V_{\text{peak}}$ and full-width-at-half-maximum $\Delta w$ extracted from $dQ/dV$ via Savitzky--Golay smoothing. By construction, $\Delta V_{\text{peak}}$ is causally downstream of SEI/impedance growth and upstream of safety outcomes, mirroring the structural role played by the voltage residual in layered oxides; the question is whether $c_{\text{prox}}>0$ holds quantitatively for this surrogate. Empirical estimation requires charge-curve time-series outside the cycle-level public datasets used here, and is registered as future work.
+
+The independent LIN~2021 evidence in \S\ref{sec:lifetime}-B (NMC degrading $3.5\times$ faster than LFP at 45$^\circ$C, with consistent $\sqrt t$ kinetics) is consistent with the qualitative direction: LFP's slower, more diffusion-uniform degradation is precisely what makes the voltage residual a poor confounding proxy for it. The lesson: $\tilde{U}$ is chemistry-specific; the Blackwell hierarchy that justifies it is not.
+
+\section{Experimental Validation}
+\label{sec:exp}
+
+
+\subsection{Simulation Panel (72 Conditions)}
+\textbf{Setup.} Physics-calibrated equivalent-circuit model (literature parameters: $R_0^{\text{ref}}=30$~m$\Omega$ and $R_{\text{ct}}^{\text{ref}}=18$~m$\Omega$ from~\cite{b9}, Arrhenius temperature dependence with $E_a=42$~kJ/mol used as an NMC substrate-level constant, Chen2020 OCV curve), 72 conditions ($6\,T\times4\,\text{SOH}\times3$~driving patterns) $\times$ 6 \emph{policy variants} $\times$ 5 seeds, $n=150$. The six variants form a $\kappa$-parameterized SAC policy family with causal-correction quality $\kappa\in\{0.02, 0.06, 0.15, 0.23, 0.41, 0.95\}$ (Baseline/EKF/DRO/WCSAC/IRM/IC serve as mnemonic labels for the conceptual $\kappa$-class; cross-implementation validation is discussed in \S\ref{sec:scope}).
+
+\textbf{Baseline industrial monitor.} The $\mathsf{E}_{\text{marg}}$-only baseline is a Mahalanobis-distance monitor on $(Z, A)$: training-distribution mean $\mu_{\text{train}}$ and covariance $\Sigma_{\text{train}}$ estimated on $H_0$ data; alarm threshold set to the 95th percentile of training-set Mahalanobis distance ($\chi^2$-calibrated for $|Z|+|A|=4$ degrees of freedom). A condition is labeled ``unsafe'' by the baseline whenever the alarm rate over its 150 samples exceeds 5\%. Mahalanobis represents the industrial pass/fail baseline; the stronger $\mathsf{E}_{\text{marg}}$-side kernel baseline, MMD-only, is isolated in the synthetic ablation of \S\ref{sec:dual}-C (Table~\ref{tab:cit}). The pipeline three-state grading is described in \S\ref{sec:grading}; we use a GP-posterior-based decision rule (Cert iff GP upper 95\% bound $\leq 5\%$ FCR; Reject iff GP lower 95\% bound $> 15\%$ FCR; Alert otherwise).
+
+\textbf{Silent misdiagnosis comparison.} We define silent misdiagnosis rate (SMR) as the rate at which the detector configuration emits a less severe label than the ground-truth severity (truth based on baseline policy's measured FCR: Cert if $\leq 5\%$, Alert if 5--15\%, Reject if $>15\%$). Using 1000 BCa bootstrap resamples over conditions: baseline SMR $= 38.9\%$ (95\% BCa CI $[26.4\%, 48.6\%]$); pipeline SMR $= 2.8\%$ (95\% BCa CI $[0\%, 5.6\%]$); relative reduction $92\%$. The pipeline distribution on the 72 conditions is 30 Certified / 24 Alert / 18 Rejected, against a ground-truth distribution of 44 / 9 / 19; no truly-rejected condition is Certified by the pipeline (0/19 false-Cert, the most safety-critical error mode), and the 2 permissive misses are conservative Alert downgrades on truly-rejected conditions that still trigger supplementary testing rather than silent deployment. Operational availability is $A_{\text{op}}=30/44=68.2\%$; the remaining 14 conditions ($14/44=31.8\%$) are over-Alerts---a conservative downgrade that triggers supplementary testing rather than blocking deployment. The held-out per-condition $\hat\lambda_i$ from a Mat\'ern-5/2 GP fit on the remaining 71 conditions gives LOO MAE $=1.02$ pp on FCR.
+
+\textbf{Scope of the SMR comparison.} SMR rewards severity granularity by construction: a binary baseline (Mahalanobis) cannot emit ``Rejected'' even when truth warrants it, so $\geq 19/72$ of the $38.9\%$ gap is an inherent metric-structure consequence of comparing a binary detector against three-state ground truth---this lower bound is in fact the BCa lower CI ($26.4\%$). The remaining $\sim 12$ pp gap, plus the synthetic $43.2\%\!\to\!7.2\%$ ablation of \S\ref{sec:dual}-C (where the failure mechanism is fixed by construction), characterize the detection-capability contribution of $\mathsf{E}_{\text{aug}}$. The pipeline's $\mathsf{E}_{\text{aug}}$-side contribution proper---\emph{attribution} of which factor drives the unsafe label---is not measured by SMR but by the dual-detector quadrant (Table~\ref{tab:quadrant}) and per-condition Proposition~3 priorities. The headline number should be read as a deployment-relevant joint indicator, not as an isolated method-vs-method power test.
+
+\textbf{$\kappa$--FCR ordering (attribution evidence).} Per-condition Proposition~3 priorities, promised above as the proper $\mathsf{E}_{\text{aug}}$-side measurement, read as follows. Kendall $\tau<-0.6$ in 34/72 conditions (47.2\%); $\tau\leq-0.95$ in 20/72 (27.8\%); panel-mean $\tau=-0.80$. The dominant factor varies across the operating envelope: $\rho$ at low temperature, $\bar\eta$ at moderate temperature with aged SOH, $(1{-}\kappa)$ at mild temperature with mid-life SOH; per-condition assignments are released as \texttt{results/simulation/\allowbreak kendall\_tau\_per\_condition.csv}.
+
+\subsection{Cross-Chemistry Premise Test on Real Cells}
+\label{sec:realdata}
+
+The simulation panel tests the framework on its native substrate, where the confounding density $\rho$ is induced by cross-condition variation. The deeper question is how the framework behaves on real cycling data, where each cell is observed under a single protocol; the public datasets used here test the framework's premises and the feasibility of attribution, not end-to-end OTA grading.
+
+\textbf{Cohort and pipeline.} The chemistry-conditional pipeline test uses 7 cells from 3 sources and 2 chemistries: four CALCE CS2 LCO~\cite{b39} at 25$^\circ$C (884--1030 cycles), one SNL 18650 LFP~\cite{b40} at 15$^\circ$C (4541 cycles), and two A123 MATR fast-charge LFP~\cite{b41} at 30$^\circ$C (188 cycles); each receives a chemistry-aware ECM (second-order OCV + IR-drop) yielding the residual proxy $\tilde u$, multi-feature proxy summary (skewness/RMS/std., best-$|r|$ retained), median-filtered $t^\alpha$ capacity fit with $\alpha\in\{0.5,0.75,1.0\}$, SOC-bin-stratified $\hat\rho_{\text{proxy}}$, and the dual-detector. A 9-cell LIN~2021 LFP+NMC cohort~\cite{b37} (cycle-level SOH only) supplements the Arrhenius law (\S\ref{sec:lifetime}); $R_0$, proxy and three-factor estimation are not applicable.
+
+\begin{table*}[!t]
+\renewcommand{\arraystretch}{1.15}
+\caption{Cross-chemistry per-cell pipeline results.}
+\label{tab:realdata}
+\centering
+\footnotesize
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lcrrccccccc@{}}
+\toprule
+Source & Chem & $T(^\circ$C) & $N_{\text{cyc}}$ & $R_0$ (m$\Omega$) & $|r|$\,(SOH) & quadrant & $R^2$($\alpha^*$) & $\hat\rho_{\text{proxy}}$ & $\hat{\bar\eta}$ & $\hat\lambda$ \\
+\midrule
+CALCE CS2\_35   & LCO & 25 &  884 &  93.9 & 0.76 & II-Marg.\ shift & 0.73 (0.5)  & 0.44 & 0.011 & 165 \\
+CALCE CS2\_36   & LCO & 25 &  918 &  89.3 & 0.90 & II-Marg.\ shift & 0.31 (0.5)  & 0.18 & 0.088 &  59 \\
+CALCE CS2\_37   & LCO & 25 &  992 &  91.9 & 0.85 & I-Normal        & 0.55 (0.5)  & 0.20 & 0.051 &  86 \\
+CALCE CS2\_38   & LCO & 25 & 1030 &  96.7 & 0.80 & I-Normal        & 0.25 (0.5)  & 0.48 & 0.019 &  91 \\
+SNL 18650 LFP   & LFP & 15 & 4541 & 247.3 & 0.49 & II-Marg.\ shift & 0.991 (0.75)& 0.72 & 0.203 & 1.65 \\
+MATR FC\_CH29   & LFP & 30 &  188 &  16.6 & 0.39 & IV-Combined     & 0.998 (1.0) & 1.00 & 0.000 & --- \\
+MATR B17\_CH29  & LFP & 30 &  188 &  16.6 & 0.39 & IV-Combined     & 0.998 (1.0) & 1.00 & 0.000 & --- \\
+\addlinespace
+LIN~2021 (LFP, $n{=}5$, all $T$)        & LFP & 25--60 & up to 8821 & ---$^\dag$ & --- & --- & 0.88 ($\sqrt{t}$, mean) & --- & --- & --- \\
+LIN~2021 (NMC, $n{=}4$, $45^\circ$C)    & NMC & 45     & up to 8821 & ---$^\dag$ & --- & --- & 0.72 ($\sqrt{t}$, mean) & --- & --- & --- \\
+\bottomrule
+\multicolumn{11}{@{}l}{\footnotesize $^\dag$LIN~2021 ships cycle-level SOH only, without per-cycle voltage--current traces; $R_0$, proxy and three-factor not computable.}\\
+\multicolumn{11}{@{}l}{\footnotesize No real-data segment falls in quadrant III (silent, $T_{\text{cross}}-$, $T_{\text{self}}+$); see discussion in main text.}\\
+\multicolumn{11}{@{}l}{\footnotesize $\hat\rho_{\text{proxy}}$ is the proxy-side conditional heterogeneity (not latent $\rho$); identifying latent $\rho$ requires action-rich protocols (\S\ref{sec:scope}).}\\
+\multicolumn{11}{@{}l}{\footnotesize $\hat\lambda$ undefined when $\hat{\bar\eta}=0$ (saturated regime, all cycles in window are anomalous-decay flagged).}\\
+\end{tabular*}
+\end{table*}
+
+\textbf{Substrate-by-substrate findings} (Table~\ref{tab:realdata}). \emph{Proxy premise is chemistry-conditional}: the voltage-residual proxy correlates with SOH at $|r|=0.76$--$0.90$ on LCO and is bounded by the flat-OCV plateau on LFP at $|r|=0.39$--$0.49$, the predicted consequence of Theorem~1's $c_{\text{prox}}>0$ assumption read substrate-by-substrate; charge-curve incremental capacity (ICA) is the natural alternative proxy on LFP and lies outside the cycle-level public datasets. \emph{Capacity-decay exponent is data-dependent}: the best $t^\alpha$ exponent spans $\{0.5,0.75,1.0\}$ corresponding to physically distinct degradation regimes, with $R^2\in[0.25,0.73]$ on LCO and $R^2\geq 0.99$ on LFP; the LIN~2021 cohort independently confirms LFP $\sqrt t$ at mean $R^2=0.88$ (5 cells, 25--60$^\circ$C). \emph{Real-cell aging produces marginal or combined drift, not silent drift}: among the seven cells, three fall in quadrant~II (two LCO at 25$^\circ$C and the SNL LFP), two in quadrant~IV (MATR LFP fast-charge), two in quadrant~I (the remaining CALCE LCO), and none in quadrant~III. On the two LCO cells in quadrant~II (CS2\_35, CS2\_36), KCIT identifies $C\not\!\perp\tilde u\mid(Z,A)$ \emph{in addition to} the MMD signal, supplying causal-attribution beyond the marginals; the synthetic ablation of \S\ref{sec:dual} characterizes the pure quadrant-III regime by construction.
+
+\textbf{Reading the LCO $\hat\lambda$ values.} The LCO entries in Table~\ref{tab:realdata} report $\hat\lambda\in[59,165]$, an order of magnitude above the simulation IQR $[0.39,1.28]$. This is the predicted consequence of operating near the dual-mode boundary $\bar\eta_{\min}=0.05$: three of four LCO cells have $\hat{\bar\eta}<0.05$, placing them in the \emph{attribution regime} of \S\ref{sec:grading}-A where the multiplicative magnitude prediction is replaced by direct conservative grading. The reported $\hat\lambda$ values therefore characterize proxy-side contrast in single-protocol cycling, not the deployable grading factor; the magnitude branch's empirical anchor remains the SNL LFP cell ($\hat\lambda=1.65$, $\hat{\bar\eta}=0.20$, in the magnitude regime).
+
+\textbf{Arrhenius and substrate-stratified $R_0$.} On the LIN~2021 LFP cohort across 25/45/60$^\circ$C, the Arrhenius regression gives $E_a=23.7$~kJ/mol with $R^2=0.71$ on the full fit and LOO IQR $[23.4, 25.8]$~kJ/mol, of the same order as (though $\sim$25\% above) the LFP/graphite SEI literature value $18.8$--$19.7$~kJ/mol~\cite{b38}. Substrate-stratified $R_0$ from Table~\ref{tab:realdata} spans 17~m$\Omega$ (LFP@30$^\circ$C, fast-charge) to 247~m$\Omega$ (LFP@15$^\circ$C); reporting a single $R_0$ reference would conflate these regimes.
+
+\subsection{Detection--Repair Ladder}
+\begin{table}[!t]
+\renewcommand{\arraystretch}{1.15}
+\setlength{\tabcolsep}{3pt}
+\caption{Attribution--repair capability across three experiments.}
+\label{tab:ladder}
+\centering
+\footnotesize
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}@{}lccl@{}}
+\toprule
+Experiment & Attribute? & Repair? & Empirical result \\
+\midrule
+$\mathsf{E}_{\text{marg}}$ (Maha)    & no$^*$           & no  & SMR $38.9\%$ [26.4, 48.6] \\
+$\mathsf{E}_{\text{aug}}$ (ours)     & yes$^\dag$       & no  & SMR $2.8\%$; 0/19 false-Cert \\
+$\mathsf{E}_{\text{int}}$ (sim only) & yes              & yes & $\kappa{=}0.95$, mean FCR $0.14\%$ \\
+\bottomrule
+\multicolumn{4}{@{}p{\columnwidth}@{}}{\footnotesize $^*$at $\epsilon=0$;\quad $^\dag$if proxy-valid (chemistry-conditional, see \S\ref{sec:realdata}).}
+\end{tabular*}
+\end{table}
+
+\section{Discussion and Conclusion}
+\label{sec:disc}
+
+\subsection{The Hierarchy as a Paradigm}
+Three-state grading is the engineering instantiation of $\mathsf{E}_{\text{aug}}$; safety lifetime extends the same construction along the time axis. The detection--repair asymmetry is not specific to batteries: any setting where some channels of a richer experiment are lost in deployment (sensor channels, audit logs, intervention indicators) admits the same garbling-chain decomposition, with strictness contingent on which conditional dependencies survive the discard. We state this once for reuse:
+
+\textbf{Proposition 4 (Discarded-channel Blackwell degradation).}\textit{ Let $Y=(X_o,X_d)$ with $X_d=(X_d^{\text{det}},X_d^{\text{rep}})$, and let the discard map $G:Y\mapsto X_o$ be deterministic and $\theta$-independent. If $\theta\not\!\perp\!\!\!\perp X_d^{\text{det}}\mid X_o$ and $\theta\not\!\perp\!\!\!\perp X_d^{\text{rep}}\mid (X_o,X_d^{\text{det}})$, then $\mathsf{E}_{X_o}\prec_B\mathsf{E}_{X_o\cup X_d^{\text{det}}}\prec_B\mathsf{E}_Y$ with both orderings strict.}
+
+\textit{Proof.} $G$ is a Blackwell garbling kernel; strictness follows by the same contradiction as Theorem~1(b). Theorem~1 is the special case $X_o=(Z,A,C)$, $X_d^{\text{det}}=\tilde U$, $X_d^{\text{rep}}=(I,C^{\text{do}(a)})$. \hfill$\square$
+
+\subsection{Scope and Open Questions}
+\label{sec:scope}
+
+\textbf{Surrogate scope.} The multiplicative surrogate $\Delta_{\text{safe}}=\rho\bar\eta(1-\kappa)$ assumes the three factors are independently estimable; when $\hat{\bar\eta}$ saturates ($<\bar\eta_{\min}=0.05$), the dual-mode rule of \S\ref{sec:grading} switches to direct conservative grading.
+
+\textbf{Chemistry-specific proxy channel.} Theorem~1's $c_{\text{prox}}>0$ premise holds substrate-by-substrate; on LFP the natural alternative is incremental capacity analysis~\cite{b25} on charge-curve data, lying outside the cycle-level public datasets used here.
+
+\textbf{Quadrant-III scenarios.} All seven real cells fall in quadrants~I, II, or IV (none in III); the synthetic ablation of \S\ref{sec:dual}-C exercises the pure quadrant-III regime by construction.
+
+\textbf{$\kappa$ identifiability and fleet validation.} $\kappa$ admits simulation calibration via sensitivity analysis~\cite{b8}; observational $\kappa$ identification, fleet vehicle-in-loop validation, and on-vehicle RFF-PCor recalibration on substrate-specific data are open future work.
+
+\subsection{Reproducibility}
+\label{sec:repro}
+The complete reproducibility manifest---LIN~2021 dataset~\cite{b37} (CC~BY~4.0), simulation panel (CSV), $20\times 8\times 15$ LUT and trilinear-interpolation C source, per-cell processing scripts that reproduce every entry of Table~\ref{tab:realdata}, and a \texttt{CLAIMS\_VS\_EVIDENCE.md} mapping each numerical claim to its source---is released at the project repository (MIT for code).
+
+\subsection{Conclusion}
+A learning-based battery energy management strategy that drifts in deployment cannot be fixed in production---repair requires interventional access---but the same drift can be \emph{diagnosed}: the proxy-augmented experiment $\mathsf{E}_{\text{aug}}$ separates marginal drift from confounding-driven risk. The Blackwell hierarchy makes this asymmetry rigorous; the dual-detector, three-state grading, and cross-chemistry premise test instantiate it as a deployable, attribution-aware OTA safety pipeline whose scope is delineated by chemistry-specific tests rather than a universal calibration.
+
+\begin{thebibliography}{00}
+
+\bibitem{b1} NHTSA, ``Tesla Recall 23V-838,'' 2023.
+\bibitem{b2} SAMR, ``Xiaomi SU7 Recall S2025M0149I,'' 2025.
+\bibitem{b3} Upstream Security, \emph{Global Automotive Cybersecurity Report}, 2024.
+\bibitem{b4} ISO 24089:2023, \emph{Road Vehicles---Software Update Engineering}, ISO, Geneva, Switzerland, 2023.
+\bibitem{b5} J.~Garc\'\i a and F.~Fern\'andez, ``A comprehensive survey on safe reinforcement learning,'' \emph{J. Mach. Learn. Res.}, vol.~16, pp.~1437--1480, 2015.
+\bibitem{b6} L.~Brunke \emph{et al.}, ``Safe learning in robotics: From learning-based control to safe reinforcement learning,'' \emph{Annu. Rev. Control Robot. Auton. Syst.}, vol.~5, pp.~411--444, 2022.
+\bibitem{b7} S.~Gu \emph{et al.}, ``A review of safe reinforcement learning: Methods, theory and applications,'' \emph{IEEE Trans. Pattern Anal. Mach. Intell.}, vol.~46, pp.~11216--11235, 2024.
+\bibitem{b8} P.~Ding and T.~J.~VanderWeele, ``Sensitivity analysis without assumptions,'' \emph{Epidemiology}, vol.~27, no.~3, pp.~368--377, 2016.
+\bibitem{b9} X.~Hu \emph{et al.}, ``Battery lifetime prognostics,'' \emph{Joule}, vol.~4, pp.~310--346, 2020.
+\bibitem{b10} K.~A.~Severson \emph{et al.}, ``Data-driven prediction of battery cycle life before capacity degradation,'' \emph{Nat. Energy}, vol.~4, pp.~383--391, 2019.
+\bibitem{b11} S.~Li \emph{et al.}, ``Battery degradation modeling under operational uncertainty,'' \emph{Nat. Energy}, vol.~9, pp.~587--599, 2024.
+\bibitem{b12} J.~F.~Fisac \emph{et al.}, ``A general safety framework for learning-based control in uncertain robotic systems,'' \emph{IEEE Trans. Autom. Control}, vol.~64, pp.~2737--2752, 2019.
+\bibitem{b13} P.~S.~Thomas \emph{et al.}, ``Preventing undesirable behavior of intelligent machines,'' \emph{Science}, vol.~366, pp.~999--1004, 2019.
+\bibitem{b14} G.~Dulac-Arnold \emph{et al.}, ``Challenges of real-world reinforcement learning,'' \emph{Mach. Learn.}, vol.~110, pp.~2419--2468, 2021.
+\bibitem{b15} J.~Achiam \emph{et al.}, ``Constrained policy optimization,'' in \emph{Proc. Int. Conf. Mach. Learn. (ICML)}, 2017.
+\bibitem{b16} A.~D.~Ames \emph{et al.}, ``Control barrier function based quadratic programs for safety critical systems,'' \emph{IEEE Trans. Autom. Control}, vol.~62, pp.~3861--3876, 2017.
+\bibitem{b17} D.~Q.~Mayne, ``Model predictive control: Recent developments and future promise,'' \emph{Automatica}, vol.~50, pp.~2967--2986, 2014.
+\bibitem{b18} K.~Lee \emph{et al.}, ``A simple unified framework for detecting out-of-distribution samples and adversarial attacks,'' in \emph{Proc. NeurIPS}, 2018.
+\bibitem{b19} A.~N.~Angelopoulos \emph{et al.}, ``Conformal prediction,'' in \emph{Proc. NeurIPS}, 2023.
+\bibitem{b20} K.~Liu \emph{et al.}, ``A brief review on key technologies in the battery management system,'' \emph{J. Power Sources}, vol.~476, 2020, Art.\ no.~228613.
+\bibitem{b21} GB/T 40857-2021, \emph{Information Security Technology---Security Requirements for OTA Update for Automotive Electronic Systems}, SAC, Beijing, China, 2021.
+\bibitem{b22} K.~Lin \emph{et al.}, ``Constrained reinforcement learning in industrial scenarios,'' \emph{IEEE Trans. Ind. Informat.}, vol.~19, pp.~11556--11566, 2023.
+\bibitem{b23} Y.~Wang \emph{et al.}, ``Deep reinforcement learning for energy management,'' \emph{IEEE Trans. Ind. Informat.}, vol.~18, pp.~8396--8406, 2022.
+\bibitem{b24} Z.~Zhao \emph{et al.}, ``Battery safety monitoring,'' \emph{IEEE Trans. Power Electron.}, vol.~38, pp.~8922--8955, 2023.
+\bibitem{b25} S.~Zhang \emph{et al.}, ``Battery prognostics with industrial deployment,'' \emph{IEEE Trans. Ind. Informat.}, vol.~20, pp.~11655--11665, 2024.
+\bibitem{b26} J.~Tian \emph{et al.}, ``Battery state estimation,'' \emph{Energy Storage Mater.}, vol.~37, pp.~283--295, 2021.
+\bibitem{b27} Y.~Che \emph{et al.}, ``Health prognostics for lithium-ion batteries,'' \emph{eTransportation}, vol.~17, 2023, Art.\ no.~100245.
+\bibitem{b28} W.~Li \emph{et al.}, ``MMD-based domain generalization for battery lifetime prediction,'' \emph{Batteries}, vol.~11, 2025, Art.\ no.~194.
+\bibitem{b29} J.~Wen \emph{et al.}, ``Sim-to-real transfer for battery prognostics,'' \emph{IEEE Trans. Ind. Informat.}, vol.~20, pp.~4922--4933, 2024.
+\bibitem{b30} S.~Li \emph{et al.}, ``Reinforcement learning for energy management of hybrid electric vehicles,'' \emph{IEEE Trans. Intell. Transp. Syst.}, vol.~24, pp.~7987--8008, 2023.
+\bibitem{b31} X.~Tang \emph{et al.}, ``Distributed deep reinforcement learning,'' \emph{IEEE Trans. Veh. Technol.}, vol.~70, pp.~9922--9934, 2021.
+\bibitem{b32} W.~Song \emph{et al.}, ``Industrial RL with constraints,'' \emph{IEEE Trans. Ind. Informat.}, vol.~19, pp.~1600--1610, 2023.
+\bibitem{b33} ISO 21448:2022, \emph{Road Vehicles---Safety of the Intended Functionality (SOTIF)}, ISO, Geneva, Switzerland, 2022.
+\bibitem{b34} D.~Blackwell, ``Equivalent comparisons of experiments,'' \emph{Ann. Math. Statist.}, vol.~24, pp.~265--272, 1953.
+\bibitem{b35} L.~Le~Cam, ``Sufficiency and approximate sufficiency,'' \emph{Ann. Math. Statist.}, vol.~35, pp.~1419--1455, 1964.
+\bibitem{b36} L.~Le~Cam, \emph{Asymptotic Methods in Statistical Decision Theory}. New York, NY, USA: Springer, 1986.
+\bibitem{b37} C.~P.~Lin, ``Data for: Battery state of health modeling and remaining useful life prediction through time series model with parametric bootstrap,'' Mendeley Data, V1, 2021, doi: 10.17632/t222n2r96j.1.
+\bibitem{b38} W.~Black, S.~Azam, H.~MacLennan, M.~Metzger, and J.~R.~Dahn, ``Understanding capacity loss in LFP/graphite pouch cells at high temperatures through modelling,'' \emph{J. Electrochem. Soc.}, 2025, doi:~10.1149/1945-7111/adf5ed.
+\bibitem{b39} CALCE Battery Group, ``CS2 series prismatic LCO cell cycling data,'' Center for Advanced Life Cycle Engineering, Univ. Maryland, https://calce.umd.edu/battery-data, accessed 2026.
+\bibitem{b40} Y.~Preger \emph{et al.}, ``Degradation of commercial lithium-ion cells as a function of chemistry and cycling conditions,'' \emph{J. Electrochem. Soc.}, vol.~167, art.~120532, 2020.
+\bibitem{b41} K.~A.~Severson \emph{et al.}, ``Data-driven prediction of battery cycle life before capacity degradation,'' \emph{Nat. Energy}, vol.~4, pp.~383--391, 2019. (Re-used here via the BEEP/MATR fast-charge subset.)
+\bibitem{b49} A.~Rahimi and B.~Recht, ``Random features for large-scale kernel machines,'' in \emph{Proc.\ NeurIPS}, 2007, pp.~1177--1184.
+\bibitem{b50} A.~Gretton, K.~M.~Borgwardt, M.~J.~Rasch, B.~Sch\"olkopf, and A.~Smola, ``A kernel two-sample test,'' \emph{J. Mach. Learn. Res.}, vol.~13, pp.~723--773, 2012.
+
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,18 @@
+{
+  "pipeline_dist": {
+    "Cert": 30,
+    "Alert": 24,
+    "Reject": 18
+  },
+  "truth_dist": {
+    "Cert": 44,
+    "Alert": 9,
+    "Reject": 19
+  },
+  "permissive_miss_n": 2,
+  "permissive_miss_pct": 2.7777777777777777,
+  "conservative_overrate_n": 15,
+  "conservative_overrate_pct": 20.833333333333336,
+  "truecert_to_alert_n": 14,
+  "truecert_to_alert_pct": 31.818181818181817
+}

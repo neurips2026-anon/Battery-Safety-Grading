@@ -1,0 +1,8 @@
+{
+  "panel": "72-condition simulation",
+  "S1_pct": 8.333333333333332,
+  "S2_pct": 94.44444444444444,
+  "S3_pct": 55.55555555555556,
+  "S4_pct": 38.88888888888889,
+  "S5_note": "100% of OTA-switch events; otherwise inactive (event-triggered, not panel-rate)"
+}

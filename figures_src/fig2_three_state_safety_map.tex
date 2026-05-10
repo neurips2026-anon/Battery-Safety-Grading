@@ -1,0 +1,73 @@
+\documentclass[border=10pt]{standalone}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.16}
+\usetikzlibrary{patterns,arrows.meta}
+
+% Define color palette
+\definecolor{certgreen}{RGB}{180,220,170}
+\definecolor{alertyellow}{RGB}{250,225,140}
+\definecolor{rejectred}{RGB}{240,170,160}
+
+\begin{document}
+\begin{tikzpicture}
+\begin{axis}[
+    width=10cm, height=7cm,
+    xlabel={Temperature $T$ (°C)},
+    ylabel={SOH (\%)},
+    xmin=-12, xmax=37, ymin=76, ymax=98,
+    xtick={-10,-5,5,15,25,35},
+    ytick={78,85,90,95},
+    grid=major, grid style={dashed,gray!30},
+    title={Three-State Safety Map (FCR over $T \times $ SOH)},
+    title style={font=\sffamily},
+    label style={font=\small\sffamily},
+    tick label style={font=\footnotesize\sffamily},
+]
+
+% Background safety bands (approximate, illustrative — actual contours follow GP)
+% Rejected zone: low T, low SOH (top-left)
+\addplot[fill=rejectred, draw=none, opacity=0.55] 
+   coordinates {(-12,76) (-12,98) (-2,98) (4,90) (10,82) (12,76)} -- cycle;
+% Alert zone: middle band  
+\addplot[fill=alertyellow, draw=none, opacity=0.55]
+   coordinates {(-2,98) (4,90) (10,82) (12,76) (22,76) (22,86) (15,98)} -- cycle;
+% Certified zone: high T or high SOH (bottom-right)
+\addplot[fill=certgreen, draw=none, opacity=0.55]
+   coordinates {(15,98) (22,86) (22,76) (37,76) (37,98)} -- cycle;
+
+% Contour boundaries (5% and 15% FCR)
+\addplot[black, very thick, smooth] coordinates {(-12,98) (-2,98) (4,90) (10,82) (12,76)};
+\node[font=\footnotesize\sffamily, anchor=west] at (axis cs:13,93) {15\% FCR};
+\addplot[black, thick, dashed, smooth] coordinates {(-2,98) (15,98) (22,86) (22,76)};
+\node[font=\footnotesize\sffamily, anchor=west] at (axis cs:23,90) {5\% FCR};
+
+% Zone labels
+\node[font=\sffamily\bfseries] at (axis cs:-7,82) {Rejected};
+\node[font=\sffamily\bfseries] at (axis cs:9,93) {Alert};
+\node[font=\sffamily\bfseries] at (axis cs:30,89) {Certified};
+
+% Markers from Table III
+% C0: (-10, 78%) low-T urban — Rejected
+\addplot[only marks, mark=*, mark size=3pt, color=black] coordinates {(-10,78)};
+\node[font=\footnotesize\sffamily, anchor=north west] at (axis cs:-10,78) {C0};
+% C5: (-10, 85%) low-T mtn — Rejected
+\addplot[only marks, mark=*, mark size=3pt, color=black] coordinates {(-10,85)};
+\node[font=\footnotesize\sffamily, anchor=south west] at (axis cs:-10,85) {C5};
+% C13: (-5, 78%) low-T hwy — Rejected
+\addplot[only marks, mark=*, mark size=3pt, color=black] coordinates {(-5,78)};
+\node[font=\footnotesize\sffamily, anchor=north] at (axis cs:-5,78) {C13};
+% C25: (5, 78%) cool hwy aged — Alert
+\addplot[only marks, mark=square*, mark size=3pt, color=black] coordinates {(5,78)};
+\node[font=\footnotesize\sffamily, anchor=north] at (axis cs:5,78) {C25};
+% C41: (15, 85%) — Certified
+\addplot[only marks, mark=triangle*, mark size=3.5pt, color=black] coordinates {(15,85)};
+\node[font=\footnotesize\sffamily, anchor=south] at (axis cs:15,85) {C41};
+% C60: (35, 78%) — Certified
+\addplot[only marks, mark=triangle*, mark size=3.5pt, color=black] coordinates {(35,78)};
+\node[font=\footnotesize\sffamily, anchor=north] at (axis cs:35,78) {C60};
+
+\end{axis}
+\end{tikzpicture}
+\end{document}

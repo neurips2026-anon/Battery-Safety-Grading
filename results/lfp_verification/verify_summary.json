@@ -1,0 +1,101 @@
+{
+  "data_source": "Mendeley LIN 2021 t222n2r96j",
+  "data_size_MB": 0.573,
+  "n_cells_total": 9,
+  "n_LFP_cells": 5,
+  "n_NMC_cells": 4,
+  "LFP_temperatures": [
+    25,
+    45,
+    60
+  ],
+  "fits": [
+    {
+      "cell": "LFP_60degreeC_cell1",
+      "chem": "LFP",
+      "T_C": 60,
+      "rate": 0.006928552440476435,
+      "sqrt_R2": 0.9052398116792811,
+      "n_cycles": 1296,
+      "min_SOH": 0.702665455991715
+    },
+    {
+      "cell": "LFP_60degreeC_cell2",
+      "chem": "LFP",
+      "T_C": 60,
+      "rate": 0.005670003542988435,
+      "sqrt_R2": 0.8961314495549897,
+      "n_cycles": 1477,
+      "min_SOH": 0.732328583639574
+    },
+    {
+      "cell": "LFP_45degreeC_cell3",
+      "chem": "LFP",
+      "T_C": 45,
+      "rate": 0.0025417641059911006,
+      "sqrt_R2": 0.8661543844870049,
+      "n_cycles": 4037,
+      "min_SOH": 0.793310000565943
+    },
+    {
+      "cell": "LFP_45degreeC_cell4",
+      "chem": "LFP",
+      "T_C": 45,
+      "rate": 0.0021304403032613487,
+      "sqrt_R2": 0.8950293698302589,
+      "n_cycles": 1969,
+      "min_SOH": 0.860210982918106
+    },
+    {
+      "cell": "LFP_room.temperature.range",
+      "chem": "LFP",
+      "T_C": 25,
+      "rate": 0.002147688063036129,
+      "sqrt_R2": 0.8542643038329529,
+      "n_cycles": 8821,
+      "min_SOH": 0.742486800704035
+    },
+    {
+      "cell": "NMC_45degreeC_cellI",
+      "chem": "NMC",
+      "T_C": 45,
+      "rate": 0.007738882961579259,
+      "sqrt_R2": 0.6580557943960667,
+      "n_cycles": 1080,
+      "min_SOH": 0.535086261758507
+    },
+    {
+      "cell": "NMC_45degreeC_cellII",
+      "chem": "NMC",
+      "T_C": 45,
+      "rate": 0.006297151754616553,
+      "sqrt_R2": 0.6762160189982522,
+      "n_cycles": 1080,
+      "min_SOH": 0.641132503578247
+    },
+    {
+      "cell": "NMC_45degreeC_cellIII",
+      "chem": "NMC",
+      "T_C": 45,
+      "rate": 0.012505389946002709,
+      "sqrt_R2": 0.6589926782553092,
+      "n_cycles": 1626,
+      "min_SOH": 0.237617887457953
+    },
+    {
+      "cell": "NMC_45degreeC_cellIV",
+      "chem": "NMC",
+      "T_C": 45,
+      "rate": 0.006276262483808142,
+      "sqrt_R2": 0.7629267621008353,
+      "n_cycles": 1410,
+      "min_SOH": 0.645328942607394
+    }
+  ],
+  "arrhenius_LFP": {
+    "Ea_kJ_per_mol": 23.678755656557712,
+    "R_squared": 0.7120748212901191,
+    "A": 26.078124284116033
+  },
+  "NMC_vs_LFP_ratio_at_45C": 3.512013203127117
+}

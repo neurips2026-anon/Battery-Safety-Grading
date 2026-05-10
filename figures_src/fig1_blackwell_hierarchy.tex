@@ -1,0 +1,102 @@
+\documentclass[border=6pt,tikz]{standalone}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{mathptmx}
+\usepackage{tikz}
+\usepackage{pifont}
+\usetikzlibrary{shapes.geometric,arrows.meta,positioning,calc,backgrounds,fit}
+
+\definecolor{margFill}{RGB}{246,242,232}
+\definecolor{margEdge}{RGB}{160,150,130}
+\definecolor{augFill}{RGB}{226,239,229}
+\definecolor{augEdge}{RGB}{60,120,90}
+\definecolor{intFill}{RGB}{226,228,242}
+\definecolor{intEdge}{RGB}{70,80,140}
+\definecolor{badYes}{RGB}{60,120,90}
+\definecolor{badNo}{RGB}{170,60,60}
+\definecolor{txMuted}{RGB}{110,110,110}
+
+\newcommand{\yes}{{\color{badYes}\ding{51}}\,\textbf{\color{badYes}Yes}}
+\newcommand{\no}{{\color{badNo}\ding{55}}\,\textbf{\color{badNo}No}}
+
+\begin{document}
+\begin{tikzpicture}[
+  font=\small,
+  panel/.style={rectangle, rounded corners=4pt, line width=0.9pt,
+                minimum width=4.6cm, minimum height=4.4cm,
+                inner sep=6pt},
+  caplabel/.style={font=\footnotesize\itshape, text=txMuted},
+  exptag/.style={font=\Large\bfseries},
+  obstag/.style={font=\footnotesize, text=txMuted},
+  obs/.style={font=\small},
+  rowlabel/.style={font=\footnotesize, text=black!75},
+  metric/.style={font=\bfseries\Large},
+  metname/.style={font=\footnotesize, text=txMuted},
+]
+
+% ========= Title =========
+\node[font=\large\bfseries] (title) at (0, 3.4) 
+  {Three nested experiments and the detection--repair asymmetry};
+
+% ========= Three panels =========
+\node[panel, fill=margFill, draw=margEdge] (m) at (-5.4, 0) {};
+\node[panel, fill=augFill,  draw=augEdge]  (a) at ( 0.0, 0) {};
+\node[panel, fill=intFill,  draw=intEdge]  (i) at ( 5.4, 0) {};
+
+% ----- E_marg content -----
+\node[caplabel] at ($(m.north)+(0,-0.25)$) {Industrial baseline};
+\node[exptag]   (mtag) at ($(m.north)+(0,-0.80)$) {$\mathsf{E}_{\text{marg}}$};
+\node[obs]      at ($(mtag.south)+(0,-0.45)$) {observes $(Z,A,C)$};
+\draw[margEdge!50, line width=0.3pt] ($(m.west)+(0.3,-0.05)$) -- ($(m.east)+(-0.3,-0.05)$);
+\node[rowlabel,anchor=west] at ($(m.west)+(0.3,-0.45)$) {Attribute};
+\node[anchor=east]          at ($(m.east)+(-0.3,-0.45)$) {\no\ {\scriptsize\textcolor{txMuted}{at $\epsilon{=}0$}}};
+\node[rowlabel,anchor=west] at ($(m.west)+(0.3,-0.85)$) {Repair};
+\node[anchor=east]          at ($(m.east)+(-0.3,-0.85)$) {\no};
+\draw[margEdge!50, line width=0.3pt] ($(m.west)+(0.3,-1.20)$) -- ($(m.east)+(-0.3,-1.20)$);
+\node[metname] at ($(m.south)+(0,0.85)$) {Silent misdiagnosis rate};
+\node[metric]  at ($(m.south)+(0,0.40)$) {$38.9\%$};
+\node[font=\scriptsize, text=txMuted] at ($(m.south)+(0,0.10)$) {[26.4, 48.6]};
+
+% ----- E_aug content -----
+\node[caplabel] at ($(a.north)+(0,-0.25)$) {This paper};
+\node[exptag]   (atag) at ($(a.north)+(0,-0.80)$) {$\mathsf{E}_{\text{aug}}$};
+\node[obs]      at ($(atag.south)+(0,-0.45)$) {observes $(Z,A,C,\tilde U)$};
+\draw[augEdge!50, line width=0.3pt] ($(a.west)+(0.3,-0.05)$) -- ($(a.east)+(-0.3,-0.05)$);
+\node[rowlabel,anchor=west] at ($(a.west)+(0.3,-0.45)$) {Attribute};
+\node[anchor=east]          at ($(a.east)+(-0.3,-0.45)$) {\yes\ {\scriptsize\textcolor{txMuted}{if proxy-valid}}};
+\node[rowlabel,anchor=west] at ($(a.west)+(0.3,-0.85)$) {Repair};
+\node[anchor=east]          at ($(a.east)+(-0.3,-0.85)$) {\no};
+\draw[augEdge!50, line width=0.3pt] ($(a.west)+(0.3,-1.20)$) -- ($(a.east)+(-0.3,-1.20)$);
+\node[metname] at ($(a.south)+(0,0.85)$) {SMR \,/\, false-Cert};
+\node[metric]  at ($(a.south)+(0,0.40)$) {$2.8\%$};
+\node[font=\scriptsize, text=txMuted] at ($(a.south)+(0,0.10)$) {0/19 false-Cert\ \ [0, 5.6]};
+
+% ----- E_int content -----
+\node[caplabel] at ($(i.north)+(0,-0.25)$) {Simulation only};
+\node[exptag]   (itag) at ($(i.north)+(0,-0.80)$) {$\mathsf{E}_{\text{int}}$};
+\node[obs]      at ($(itag.south)+(0,-0.45)$) {$(Z,A,C,\tilde U,I,C^{\mathrm{do}(a)})$};
+\draw[intEdge!50, line width=0.3pt] ($(i.west)+(0.3,-0.05)$) -- ($(i.east)+(-0.3,-0.05)$);
+\node[rowlabel,anchor=west] at ($(i.west)+(0.3,-0.45)$) {Attribute};
+\node[anchor=east]          at ($(i.east)+(-0.3,-0.45)$) {\yes};
+\node[rowlabel,anchor=west] at ($(i.west)+(0.3,-0.85)$) {Repair};
+\node[anchor=east]          at ($(i.east)+(-0.3,-0.85)$) {\yes};
+\draw[intEdge!50, line width=0.3pt] ($(i.west)+(0.3,-1.20)$) -- ($(i.east)+(-0.3,-1.20)$);
+\node[metname] at ($(i.south)+(0,0.85)$) {Mean FCR ($\kappa{=}0.95$)};
+\node[metric]  at ($(i.south)+(0,0.40)$) {$0.14\%$};
+\node[font=\scriptsize, text=txMuted] at ($(i.south)+(0,0.10)$) {reference}; 
+
+% ========= Garbling arrows under the panels =========
+\draw[->,>={Stealth[length=2.4mm,width=1.8mm]}, line width=0.9pt, intEdge]
+  ($(i.south)+(-2.0, -0.35)$) -- node[above, font=\footnotesize, text=txMuted]{drop $(I,\,C^{\mathrm{do}(a)})$} 
+  ($(a.south)+(2.0,-0.35)$);
+\draw[->,>={Stealth[length=2.4mm,width=1.8mm]}, line width=0.9pt, augEdge]
+  ($(a.south)+(-2.0, -0.35)$) -- node[above, font=\footnotesize, text=txMuted]{drop $\tilde U$} 
+  ($(m.south)+(2.0,-0.35)$);
+
+% Bottom caption
+\node[font=\normalsize] at (0, -3.05) 
+  {$\mathsf{E}_{\text{marg}}\ \preceq_B\ \mathsf{E}_{\text{aug}}\ \preceq_B\ \mathsf{E}_{\text{int}}$ \quad on $\mathcal{D}_{\text{safe}}$};
+\node[font=\footnotesize\itshape, text=txMuted] at (0, -3.55) 
+  {Blackwell garbling: each rightward experiment determines its leftward neighbour by deterministic channel-drop.};
+
+\end{tikzpicture}
+\end{document}

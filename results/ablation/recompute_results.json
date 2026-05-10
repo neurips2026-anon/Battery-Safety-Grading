@@ -1,0 +1,80 @@
+{
+  "lambda": {
+    "definition": "per-condition mean of FCR/\u0394safe over methods, restricted to conditions where Baseline FCR > 5%",
+    "n_conditions": 28,
+    "mean": 0.8908055915129073,
+    "median": 0.908637297855229,
+    "iqr": [
+      0.39018465861997675,
+      1.2768170340375629
+    ],
+    "q05_q95": [
+      0.20943268847606547,
+      1.9080847570787118
+    ],
+    "min": 0.18622602608481342,
+    "max": 2.1253771174563063
+  },
+  "baseline_smr": {
+    "definition": "Mahalanobis pass/fail decision vs ground-truth (FCR>5%) disagreement rate",
+    "numerator": 28,
+    "denominator": 72,
+    "rate": 0.3888888888888889,
+    "breakdown_false_positive": 28,
+    "breakdown_false_negative": 0
+  },
+  "pipeline_smr": {
+    "definition": "Pipeline emits less severe label than ground-truth severity (Cert<Alert<Reject)",
+    "cert_count": 30,
+    "alert_count": 24,
+    "reject_count": 18,
+    "permissive_miss": 2,
+    "rate": 0.027777777777777776,
+    "strict_no_false_cert_15pct": 0
+  },
+  "bootstrap": {
+    "B": 1000,
+    "baseline_smr_ci_95": [
+      0.2638888888888889,
+      0.4861111111111111
+    ],
+    "pipeline_smr_ci_95": [
+      0.0,
+      0.05555555555555555
+    ],
+    "rel_reduction_mean": 0.9242972101227537,
+    "rel_reduction_ci_95": [
+      0.7826086956521738,
+      1.0
+    ]
+  },
+  "anova_fcr": {
+    "response": "Baseline SAC mean FCR per (T, SOH, pattern)",
+    "temperature_pct": 66.95905838609929,
+    "soh_pct": 1.308591924436391,
+    "pattern_pct": 11.301516655945527,
+    "residual_pct": 20.430833033518795
+  },
+  "gp": {
+    "length_scale_median": 0.7543867755396207,
+    "sigma_f2_median": 3.2015788847851034,
+    "sigma_n2_median": 9.999999999999982e-09,
+    "note": "10 random init seeds; sklearn Matern 5/2 with WhiteKernel; normalize_y=True"
+  },
+  "loo_mae_pp": 1.020251677017897,
+  "ablation_kcit": {
+    "definition": "Silent miss = FCR>5% AND MMD says marginal-stable AND detector did not catch",
+    "silent_conditions": 0,
+    "kcit_catches": 0,
+    "miss_without_kcit_pct": 0.0,
+    "miss_with_kcit_pct": 0.0,
+    "absolute_reduction_pp": 0.0
+  },
+  "soundness": {
+    "S1_pct": 50.0,
+    "S2_pct": 81.94444444444444,
+    "S3_pct": 36.11111111111111,
+    "S4_pct": 38.88888888888889,
+    "any_pct": 100.0
+  }
+}

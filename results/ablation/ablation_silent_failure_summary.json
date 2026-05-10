@@ -1,0 +1,51 @@
+{
+  "N_per_trial": 1500,
+  "trials_per_strength": 50,
+  "rows": [
+    {
+      "strength": 0.0,
+      "mmd_power_pct": 12.0,
+      "kcit_power_pct": 4.0,
+      "silent_failures_n": 0,
+      "kcit_catches_n": 0
+    },
+    {
+      "strength": 0.15,
+      "mmd_power_pct": 14.0,
+      "kcit_power_pct": 66.0,
+      "silent_failures_n": 43,
+      "kcit_catches_n": 26
+    },
+    {
+      "strength": 0.3,
+      "mmd_power_pct": 26.0,
+      "kcit_power_pct": 98.0,
+      "silent_failures_n": 37,
+      "kcit_catches_n": 36
+    },
+    {
+      "strength": 0.45,
+      "mmd_power_pct": 56.0,
+      "kcit_power_pct": 100.0,
+      "silent_failures_n": 22,
+      "kcit_catches_n": 22
+    },
+    {
+      "strength": 0.6,
+      "mmd_power_pct": 88.0,
+      "kcit_power_pct": 100.0,
+      "silent_failures_n": 6,
+      "kcit_catches_n": 6
+    },
+    {
+      "strength": 0.9,
+      "mmd_power_pct": 100.0,
+      "kcit_power_pct": 100.0,
+      "silent_failures_n": 0,
+      "kcit_catches_n": 0
+    }
+  ],
+  "silent_miss_without_kcit_pct": 43.2,
+  "silent_miss_with_kcit_pct": 7.199999999999999,
+  "absolute_reduction_pp": 36.0
+}

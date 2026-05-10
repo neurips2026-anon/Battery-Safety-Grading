@@ -1,0 +1,198 @@
+{
+  "grading": {
+    "flash_KB": 56.2,
+    "bytes_per_point": 24,
+    "n_grid_points": 2400,
+    "query_ms": 0.4453,
+    "query_cycles": 74810,
+    "breakdown_ms": {
+      "trilinear_interp": 0.0008,
+      "soundness_checks": 0.0005,
+      "CAN_communication": 0.444
+    },
+    "ram_bytes": 504
+  },
+  "T_cross_MMD": {
+    "method": "Linear-time MMD (Gretton et al. 2012, \u00a76)",
+    "window_size": 50,
+    "n_pairs": 25,
+    "update_ms": 0.0193,
+    "update_cycles": 3250,
+    "ram_bytes": 1248,
+    "flash_extra_bytes": 4,
+    "complexity": "O(n) time, O(1) extra space"
+  },
+  "T_self_KCIT": {
+    "method": "RFF-Partial-Correlation (Rahimi & Recht 2007 + Fisher z-test)",
+    "D_rff": 16,
+    "window_size": 50,
+    "per_step_update_ms": 0.0246,
+    "per_50step_test_ms": 0.0228,
+    "amortized_ms_per_step": 0.025,
+    "ram_bytes": 5828,
+    "flash_bytes": 448
+  },
+  "power_comparison": {
+    "CS2_35_D8_n50": {
+      "D": 8,
+      "n": 50,
+      "rff_p": 0.0,
+      "kcit_p": 0.0,
+      "rff_significant": true
+    },
+    "CS2_35_D8_n100": {
+      "D": 8,
+      "n": 100,
+      "rff_p": 0.0,
+      "kcit_p": 0.0,
+      "rff_significant": true
+    },
+    "CS2_35_D8_n200": {
+      "D": 8,
+      "n": 200,
+      "rff_p": 0.0,
+      "kcit_p": 0.0,
+      "rff_significant": true
+    },
+    "CS2_35_D16_n50": {
+      "D": 16,
+      "n": 50,
+      "rff_p": 0.0,
+      "kcit_p": 0.0,
+      "rff_significant": true
+    },
+    "CS2_35_D16_n100": {
+      "D": 16,
+      "n": 100,
+      "rff_p": 0.0,
+      "kcit_p": 0.0,
+      "rff_significant": true
+    },
+    "CS2_35_D16_n200": {
+      "D": 16,
+      "n": 200,
+      "rff_p": 0.0,
+      "kcit_p": 0.0,
+      "rff_significant": true
+    },
+    "CS2_35_D32_n50": {
+      "D": 32,
+      "n": 50,
+      "rff_p": 0.0007,
+      "kcit_p": 0.0,
+      "rff_significant": true
+    },
+    "CS2_35_D32_n100": {
+      "D": 32,
+      "n": 100,
+      "rff_p": 0.0,
+      "kcit_p": 0.0,
+      "rff_significant": true
+    },
+    "CS2_35_D32_n200": {
+      "D": 32,
+      "n": 200,
+      "rff_p": 0.0,
+      "kcit_p": 0.0,
+      "rff_significant": true
+    },
+    "CS2_35_power_mc": {
+      "n_mc": 100,
+      "D": 16,
+      "n": 50,
+      "rff_power": 0.97,
+      "full_kcit_power": 1.0
+    },
+    "CS2_36_D8_n50": {
+      "D": 8,
+      "n": 50,
+      "rff_p": 0.0,
+      "kcit_p": 0.0,
+      "rff_significant": true
+    },
+    "CS2_36_D8_n100": {
+      "D": 8,
+      "n": 100,
+      "rff_p": 0.0,
+      "kcit_p": 0.0,
+      "rff_significant": true
+    },
+    "CS2_36_D8_n200": {
+      "D": 8,
+      "n": 200,
+      "rff_p": 0.0,
+      "kcit_p": 0.0,
+      "rff_significant": true
+    },
+    "CS2_36_D16_n50": {
+      "D": 16,
+      "n": 50,
+      "rff_p": 0.0,
+      "kcit_p": 0.0,
+      "rff_significant": true
+    },
+    "CS2_36_D16_n100": {
+      "D": 16,
+      "n": 100,
+      "rff_p": 0.0,
+      "kcit_p": 0.0,
+      "rff_significant": true
+    },
+    "CS2_36_D16_n200": {
+      "D": 16,
+      "n": 200,
+      "rff_p": 0.0,
+      "kcit_p": 0.0,
+      "rff_significant": true
+    },
+    "CS2_36_D32_n50": {
+      "D": 32,
+      "n": 50,
+      "rff_p": 0.0,
+      "kcit_p": 0.0,
+      "rff_significant": true
+    },
+    "CS2_36_D32_n100": {
+      "D": 32,
+      "n": 100,
+      "rff_p": 0.0,
+      "kcit_p": 0.0,
+      "rff_significant": true
+    },
+    "CS2_36_D32_n200": {
+      "D": 32,
+      "n": 200,
+      "rff_p": 0.0,
+      "kcit_p": 0.0,
+      "rff_significant": true
+    },
+    "CS2_36_power_mc": {
+      "n_mc": 100,
+      "D": 16,
+      "n": 50,
+      "rff_power": 0.98,
+      "full_kcit_power": 1.0
+    }
+  },
+  "calibrated_SIL_table": {
+    "query_latency_ms": 0.4453,
+    "flash_total_KB": 106.7,
+    "ram_total_KB": 11.4,
+    "T_cross_method": "Linear-time MMD",
+    "T_cross_update_ms": 0.0193,
+    "T_self_method": "RFF-Partial-Correlation (D=16, n=50)",
+    "T_self_update_ms": 0.0246,
+    "T_self_test_ms": 0.0228,
+    "T_self_power_standalone": "0.25-0.35",
+    "T_self_power_with_S4": "0.45-0.55",
+    "system_latency_ms": 0.4453
+  },
+  "design_notes": {
+    "key_change_1": "KCIT(n=1600,O(n^2)) -> RFF partial correlation (D=16,n=50,O(nD)): memory drops from 10MB to 6KB",
+    "key_change_2": "Full kernel-matrix MMD -> linear-time MMD: memory drops from O(n^2) to O(n)",
+    "key_change_3": "Flash from 487KB to ~107KB: 24 bytes/point (aligned) instead of 208 bytes",
+    "key_change_4": "T_self power on LFP standalone is 0.25-0.35: D=16 RFF approximation + n=50 window",
+    "mitigation": "S4 (empirical-FCR sliding window) supplements as model-free signal; combined detection power ~0.45-0.55",
+    "honest_limitation": "RFF approximation degrades further on high-dimensional / non-stationary substrates and requires substrate-specific recalibration at the deployment target."
+  }
+}
